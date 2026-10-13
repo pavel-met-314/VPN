@@ -12,7 +12,7 @@
       <div class="topbar">
         <div>
           <h1>Привет, {{ user.display_name }}</h1>
-          <p class="muted">Профиль: {{ client.email }}</p>
+          <p class="muted">Профиль: {{ user.client_email }}</p>
         </div>
         <form method="post" action="/portal/logout">
           <button type="submit" class="secondary">Выйти</button>
@@ -81,13 +81,29 @@
       </p>
 
       <div class="btn-row">
-        <a class="btn" href="/portal/qr.png" download="vpn-{{ client.email }}.png">Скачать QR</a>
         <a class="btn secondary" href="/portal/?refresh=1">Обновить конфиг</a>
         <a class="btn secondary" href="/portal/hiddify/options.json" download="hiddify-options.json">Hiddify options.json</a>
-        <a class="btn secondary" href="/portal/clash.yaml" download="vpn-{{ client.email }}.yaml">Clash YAML</a>
+        <a class="btn secondary" href="/portal/clash.yaml" download="vpn-{{ user.client_email }}.yaml">Clash YAML</a>
       </div>
 
-      <img class="qr" src="{{ qr_data_url }}" alt="QR-код VPN">
+      <h2>Подключения</h2>
+      <p class="muted">Выбор и переподключение выполняются в VPN-клиенте на устройстве.</p>
+      {% for connection in connections %}
+      <h3>{{ connection.display_name }}</h3>
+      {% if connection.client %}
+      <textarea class="code" id="vless-{{ connection.connection_id }}" readonly>{{ connection.client.vless_link }}</textarea>
+      <p class="btn-row">
+        <button type="button" onclick="copyFromField('vless-{{ connection.connection_id }}', 'copy-{{ connection.connection_id }}')">Скопировать ссылку для импорта</button>
+        <a class="btn secondary" href="/portal/qr.png?connection_id={{ connection.connection_id }}">Скачать QR</a>
+        <span id="copy-{{ connection.connection_id }}" class="muted"></span>
+      </p>
+      <img class="qr" src="{{ connection.qr_data_url }}" alt="QR-код: {{ connection.display_name }}">
+      {% elif connection.status == 'disabled' %}
+      <p class="muted">Подключение отключено.</p>
+      {% else %}
+      <p class="muted">Конфигурация временно недоступна. Попробуйте обновить позже.</p>
+      {% endif %}
+      {% endfor %}
 
       <h2>Трафик</h2>
       {% if traffic %}
@@ -103,13 +119,6 @@
       {% else %}
       <p class="muted">Статистика пока недоступна.</p>
       {% endif %}
-
-      <h2>Ссылка vless</h2>
-      <textarea class="code" id="vless-link" readonly>{{ client.vless_link }}</textarea>
-      <p class="btn-row">
-        <button type="button" id="copy-btn" onclick="copyLink()">Скопировать ссылку</button>
-        <span id="copy-status" class="muted"></span>
-      </p>
 
       <h2>Как подключить</h2>
       <ol>
@@ -155,9 +164,6 @@
       status.textContent = 'Выделено — нажми Ctrl+C (или долгий тап → Копировать)';
     }
 
-    function copyLink() {
-      copyFromField('vless-link', 'copy-status');
-    }
   </script>
 </body>
 </html>

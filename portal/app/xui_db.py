@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from app.vless import build_vless_link, parse_json_field
+from app.client_bindings import ClientBinding, canonical_client, read_bindings
 
 GMT3 = timezone(timedelta(hours=3))
 
@@ -70,6 +72,10 @@ class ClientTraffic:
             return False
         return self.expiry_time <= int(datetime.now(GMT3).timestamp() * 1000)
 
+    @property
+    def is_depleted(self) -> bool:
+        return self.total_limit > 0 and self.used >= self.total_limit
+
 
 def format_bytes(value: int) -> str:
     units = ("B", "KB", "MB", "GB", "TB")
@@ -93,6 +99,39 @@ class XuiDatabase:
         conn.row_factory = sqlite3.Row
         return conn
 
+    def get_client_bindings(self, client_email: str) -> list[ClientBinding]:
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN")
+            return read_bindings(conn, client_email)
+        finally:
+            conn.close()
+
+    def get_inbound_endpoint(self, remark: str) -> tuple[int, bool]:
+        """Только локальный настроенный inbound для серверного мониторинга."""
+        with closing(self._connect()) as conn:
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(inbounds)")}
+            node = "node_id" if "node_id" in columns else "NULL AS node_id"
+            rows = conn.execute(
+                f"SELECT port, enable, protocol, {node} FROM inbounds WHERE remark = ?",
+                (remark,),
+            ).fetchall()
+        if len(rows) != 1 or rows[0]["node_id"] not in (None, 0):
+            raise LookupError("Local inbound missing or ambiguous")
+        row = rows[0]
+        port = int(row["port"])
+        if row["protocol"] != "vless" or not 1 <= port <= 65535:
+            raise ValueError("Unsupported inbound endpoint")
+        return port, bool(row["enable"])
+
+    def get_client_binding(self, client_email: str, remark: str) -> list[ClientBinding]:
+        conn = self._connect()
+        try:
+            conn.execute("BEGIN")
+            return read_bindings(conn, client_email, remark=remark)
+        finally:
+            conn.close()
+
     def get_client_link(
         self,
         *,
@@ -100,7 +139,7 @@ class XuiDatabase:
         client_email: str,
         public_address: str,
     ) -> ClientLink:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute(
                 """
                 SELECT remark, port, protocol, settings, stream_settings, enable
@@ -167,37 +206,32 @@ class XuiDatabase:
     def get_client_traffic(self, client_email: str) -> ClientTraffic | None:
         conn = self._connect()
         try:
+            conn.execute("BEGIN")
             try:
                 row = conn.execute(
                     """
                     SELECT up, down, total, expiry_time, last_online, enable
                     FROM client_traffics
                     WHERE email = ?
-                    LIMIT 1
                     """,
                     (client_email,),
-                ).fetchone()
+                ).fetchall()
+                if len(row) > 1:
+                    raise LookupError("Shared traffic state ambiguous")
+                row = row[0] if row else None
                 inbound_rows = conn.execute(
                     "SELECT enable, settings FROM inbounds"
                 ).fetchall()
             except sqlite3.OperationalError:
                 return None
-            try:
-                canonical_row = conn.execute(
-                    "SELECT enable, expiry_time FROM clients WHERE email = ? LIMIT 1",
-                    (client_email,),
-                ).fetchone()
-            except sqlite3.OperationalError as exc:
-                if "no such table" not in str(exc).lower():
-                    raise
-                canonical_row = None
+            canonical_row = canonical_client(conn, client_email)
         finally:
             conn.close()
 
         if row is None:
             return None
 
-        settings_enable: bool | None = None
+        settings_states: list[bool] = []
         for inbound in inbound_rows:
             settings = parse_json_field(inbound["settings"])
             clients = settings.get("clients")
@@ -206,11 +240,9 @@ class XuiDatabase:
             for client in clients:
                 if not isinstance(client, dict) or client.get("email") != client_email:
                     continue
-                settings_enable = (
+                settings_states.append(
                     bool(inbound["enable"]) and client.get("enable") is not False
                 )
-                break
-            if settings_enable is not None:
                 break
 
         traffic_enable = bool(row["enable"]) if row["enable"] is not None else True
@@ -228,8 +260,10 @@ class XuiDatabase:
         return ClientTraffic(
             up=int(row["up"] or 0),
             down=int(row["down"] or 0),
-            total_limit=int(row["total"] or 0),
+            total_limit=int(canonical_row["total_gb"] if canonical_row is not None and
+                            canonical_row["total_gb"] is not None else row["total"] or 0),
             expiry_time=expiry_time,
             last_online=int(row["last_online"] or 0),
-            enable=traffic_enable and settings_enable is not False and canonical_enable,
+            enable=traffic_enable and canonical_enable and
+                   (canonical_row is not None or not settings_states or any(settings_states)),
         )

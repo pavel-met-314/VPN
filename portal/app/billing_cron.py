@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from app.config import AppConfig, PortalUser, load_config
+from app.quota_composition import _legacy_caller_adapters, _caller_routing, _expiry_caller_entry
 from app.telegram_notify import send_telegram
 from app.telegram_store import TelegramStore
 from app.xui_admin import XuiAdmin, format_expiry_ms
@@ -56,13 +57,16 @@ def build_message(config: AppConfig, user: PortalUser, kind: str, expiry_ms: int
 
 def run(config: AppConfig) -> int:
     token = config.telegram.bot_token
-    if not token:
+    routing = _caller_routing(config)
+    if not token and routing is None:
         logger.info("bot_token пуст — нечего делать")
         return 0
 
     store = TelegramStore(config.telegram.db_path)
     xui_ro = XuiDatabase(config.xui_db_path)
     xui_admin = XuiAdmin(config.xui_db_path)
+    store, xui_admin = _legacy_caller_adapters(config, store, xui_admin)
+    expiry_entry = _expiry_caller_entry(config, store, xui_ro)
     now_ms = int(datetime.now(GMT3).timestamp() * 1000)
 
     need_restart = False
@@ -80,8 +84,16 @@ def run(config: AppConfig) -> int:
         ms_left = expiry_ms - now_ms
         inbound_remark = user.inbound_remark or config.inbound_remark
 
+        if ms_left <= 0 and routing is not None and username in routing.clients.accounts:
+            status = expiry_entry.reconcile(username)
+            if status == 'unavailable':
+                logger.warning("Quota expiry reconciliation unavailable")
+
+        if not token:
+            continue
+
         # Страховка: просрочен, но 3X-UI ещё не выключил — выключаем.
-        if ms_left <= 0 and traffic.enable:
+        if ms_left <= 0 and traffic.enable and routing is None:
             try:
                 xui_admin.disable_client(
                     inbound_remark=inbound_remark,

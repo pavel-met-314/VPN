@@ -33,7 +33,10 @@ from app.auth import (
     verify_password,
 )
 from app.config import AppConfig, PortalUser, load_config
+from app.connections import ConnectionEntry, ConnectionService
+from app.quota_composition import _connection_quota_kwargs, _legacy_caller_adapters, _caller_routing
 from app.client_api import create_client_router
+from app.client_diagnostics import create_diagnostics_router, diagnostic_worker
 from app.telegram_bot import build_bot_application
 from app.telegram_store import TelegramStore
 from app.tg_admin import create_tg_admin_router
@@ -48,11 +51,12 @@ _visit_store: VisitLogStore | None = None
 _ingest_task: asyncio.Task[None] | None = None
 _telegram_store: TelegramStore | None = None
 _telegram_app = None
+_diagnostic_task: asyncio.Task[None] | None = None
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    global _visit_store, _ingest_task, _telegram_store, _telegram_app
+    global _visit_store, _ingest_task, _telegram_store, _telegram_app, _diagnostic_task
     config = load_config(CONFIG_PATH)
     if config.visit_log.enabled:
         _visit_store = VisitLogStore(
@@ -67,7 +71,15 @@ async def lifespan(_app: FastAPI):
         await _telegram_app.initialize()
         await _telegram_app.start()
         await _telegram_app.updater.start_polling(drop_pending_updates=True)
+    _diagnostic_task = asyncio.create_task(diagnostic_worker(config, _telegram_app.bot if _telegram_app is not None else None))
     yield
+    if _diagnostic_task is not None:
+        _diagnostic_task.cancel()
+        try:
+            await _diagnostic_task
+        except asyncio.CancelledError:
+            pass
+        _diagnostic_task = None
     if _telegram_app is not None:
         await _telegram_app.updater.stop()
         await _telegram_app.stop()
@@ -95,6 +107,7 @@ def get_config() -> AppConfig:
 
 
 app.include_router(create_client_router(get_config))
+app.include_router(create_diagnostics_router(get_config))
 
 
 def get_serializer(config: AppConfig = Depends(get_config)) -> URLSafeTimedSerializer:
@@ -262,6 +275,7 @@ def build_clash_yaml_from_vless_link(
     profile_name: str,
     split_ru: bool = True,
     extra_nodes: tuple | list | None = None,
+    manual: bool = False,
 ) -> str:
     primary = _vless_link_to_clash_proxy(vless_link, profile_name)
     proxies = [primary]
@@ -280,7 +294,7 @@ def build_clash_yaml_from_vless_link(
         node_names.append(str(name))
 
     proxy_groups: list[dict] = []
-    if len(node_names) > 1:
+    if len(node_names) > 1 and not manual:
         proxy_groups.append(
             {
                 "name": "AUTO",
@@ -293,7 +307,7 @@ def build_clash_yaml_from_vless_link(
         )
         select_proxies = ["AUTO", *node_names, "DIRECT"]
     else:
-        select_proxies = [node_names[0], "DIRECT"]
+        select_proxies = [*node_names, "DIRECT"]
 
     proxy_groups.append(
         {
@@ -451,19 +465,65 @@ def render_billing_blocked(
     )
 
 
-def resolve_inbound_remark(config: AppConfig, user: PortalUser) -> str:
-    return user.inbound_remark or config.inbound_remark
+def load_connection_data(config: AppConfig, user: PortalUser) -> tuple[tuple[ConnectionEntry, ...], ClientTraffic]:
+    try:
+        service = ConnectionService(config, TelegramStore(config.telegram.db_path),
+                                    XuiDatabase(config.xui_db_path), **_connection_quota_kwargs(config))
+        access = service.access(user)
+        if not access.allowed:
+            raise HTTPException(403, "Доступ к VPN ограничен", headers={"Cache-Control": "no-store"})
+        return service.catalog(user), access.traffic
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(503, "Конфигурация временно недоступна",
+                            headers={"Cache-Control": "no-store"}) from None
 
 
-def load_client_data(config: AppConfig, user: PortalUser) -> tuple[ClientLink, ClientTraffic | None]:
-    db = XuiDatabase(config.xui_db_path)
-    client = db.get_client_link(
-        inbound_remark=resolve_inbound_remark(config, user),
-        client_email=user.client_email,
-        public_address=config.public_address,
+def select_connection(entries: tuple[ConnectionEntry, ...], connection_id: str) -> ClientLink:
+    entry = next((item for item in entries if item.state.connection_id == connection_id), None)
+    if entry is None:
+        raise HTTPException(404, "Подключение не найдено", headers={"Cache-Control": "no-store"})
+    if entry.state.status == "disabled":
+        raise HTTPException(403, "Подключение отключено", headers={"Cache-Control": "no-store"})
+    if entry.client is None:
+        raise HTTPException(503, "Подключение временно недоступно", headers={"Cache-Control": "no-store"})
+    return entry.client
+
+
+def load_client_data(config: AppConfig, user: PortalUser) -> tuple[ClientLink, ClientTraffic]:
+    entries, traffic = load_connection_data(config, user)
+    return select_connection(entries, "primary"), traffic
+
+
+def connection_template_data(entries: tuple[ConnectionEntry, ...]) -> list[dict]:
+    return [{"connection_id": entry.state.connection_id,
+             "display_name": "Основное" if entry.state.connection_id == "primary" else "Резервное",
+             "status": entry.state.status, "client": entry.client,
+             "qr_data_url": make_qr_data_url(entry.client.vless_link) if entry.client else None}
+            for entry in entries]
+
+
+def connection_subscription_response(config: AppConfig, user: PortalUser, format: str | None = None) -> Response:
+    entries, _ = load_connection_data(config, user)
+    available = [entry for entry in entries if entry.client is not None]
+    if not available:
+        code = 503 if any(entry.state.status == "unavailable" for entry in entries) else 403
+        raise HTTPException(code, "Нет доступных подключений", headers={"Cache-Control": "no-store"})
+    first = available[0]
+    client = first.client
+    def proxy_name(entry: ConnectionEntry) -> str:
+        suffix = "" if entry.state.connection_id == "primary" else "-reserve"
+        return f"vpn-{user.client_email}{suffix}"
+    extras = ([{"name": proxy_name(entry), "vless_link": entry.client.vless_link}
+               for entry in available[1:]] if config.connections else config.extra_nodes)
+    if format in ("hiddify", "links"):
+        return hiddify_subscription_response(vless_link=client.vless_link, extra_nodes=extras)
+    content = build_clash_yaml_from_vless_link(
+        vless_link=client.vless_link, profile_name=proxy_name(first), split_ru=True,
+        extra_nodes=extras, manual=bool(config.connections),
     )
-    traffic = db.get_client_traffic(user.client_email)
-    return client, traffic
+    return clash_profile_response(content=content, filename=f"vpn-{user.client_email}.yaml")
 
 
 def resolve_subscription_user(config: AppConfig, token: str) -> PortalUser:
@@ -582,18 +642,19 @@ def dashboard(
     user = user_or_redirect
 
     try:
-        client, traffic = load_client_data(config, user)
-    except LookupError as exc:
-        if is_disabled_client_error(exc):
+        entries, traffic = load_connection_data(config, user)
+        client = next((entry.client for entry in entries if entry.client), None)
+    except HTTPException as exc:
+        if exc.status_code == 403:
             return render_billing_blocked(request, config, user)
         return templates.TemplateResponse(
             request,
             "error.html",
             {
                 "user": user,
-                "message": str(exc),
+                "message": "Конфигурация временно недоступна",
             },
-            status_code=500,
+            status_code=503,
         )
 
     sub_serializer = get_subscription_serializer(config.session_secret)
@@ -616,14 +677,14 @@ def dashboard(
     if config.mtproxy.enabled:
         mtproxy_link, mtproxy_tg_link = build_mtproxy_links(config)
 
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request,
         "dashboard.html",
         {
             "user": user,
             "client": client,
             "traffic": traffic,
-            "qr_data_url": make_qr_data_url(client.vless_link),
+            "connections": connection_template_data(entries),
             "clash_profile_url": clash_profile_url,
             "hiddify_subscription_url": hiddify_subscription_url,
             "telegram_enabled": telegram_enabled,
@@ -641,6 +702,8 @@ def dashboard(
             "is_admin": is_admin(config, user),
         },
     )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.post("/portal/telegram/link", response_class=HTMLResponse, response_model=None)
@@ -668,15 +731,16 @@ def telegram_link_create(
     connect_url = build_telegram_connect_url(config, token)
 
     try:
-        client, traffic = load_client_data(config, user)
-    except LookupError as exc:
-        if is_disabled_client_error(exc):
+        entries, traffic = load_connection_data(config, user)
+        client = next((entry.client for entry in entries if entry.client), None)
+    except HTTPException as exc:
+        if exc.status_code == 403:
             return render_billing_blocked(request, config, user, telegram_link_url=connect_url)
         return templates.TemplateResponse(
             request,
             "error.html",
-            {"user": user, "message": str(exc)},
-            status_code=500,
+            {"user": user, "message": "Конфигурация временно недоступна"},
+            status_code=503,
         )
 
     sub_serializer = get_subscription_serializer(config.session_secret)
@@ -690,14 +754,14 @@ def telegram_link_create(
         requires_payment=user_requires_payment(store, user.username),
     )
 
-    return templates.TemplateResponse(
+    response = templates.TemplateResponse(
         request,
         "dashboard.html",
         {
             "user": user,
             "client": client,
             "traffic": traffic,
-            "qr_data_url": make_qr_data_url(client.vless_link),
+            "connections": connection_template_data(entries),
             "clash_profile_url": clash_profile_url,
             "hiddify_subscription_url": hiddify_subscription_url,
             "telegram_enabled": True,
@@ -715,6 +779,8 @@ def telegram_link_create(
             "is_admin": is_admin(config, user),
         },
     )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/portal/admin/visits", response_class=HTMLResponse, response_model=None)
@@ -836,6 +902,11 @@ def admin_billing_set(
     target = config.users[username]
     inbound_remark = target.inbound_remark or config.inbound_remark
     xui = XuiAdmin(config.xui_db_path)
+    store, xui = _legacy_caller_adapters(config, store, xui)
+    routing = _caller_routing(config)
+    if routing is not None and username in routing.clients.accounts:
+        # HTML cookie admin has no Telegram actor; never invent one for billing.
+        raise HTTPException(503, "Административная операция временно недоступна")
     requires = action == "require"
     try:
         if requires:
@@ -860,6 +931,7 @@ def admin_billing_set(
 @app.get("/portal/qr.png")
 def download_qr(
     request: Request,
+    connection_id: str = "primary",
     config: AppConfig = Depends(get_config),
     serializer: URLSafeTimedSerializer = Depends(get_serializer),
 ) -> Response:
@@ -868,16 +940,17 @@ def download_qr(
         return user_or_redirect
     user = user_or_redirect
 
-    try:
-        client, _ = load_client_data(config, user)
-    except LookupError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-    filename = f"vpn-{user.client_email}.png"
+    known_ids = {spec.connection_id for spec in config.connections} or {"primary"}
+    if connection_id not in known_ids:
+        raise HTTPException(404, "Подключение не найдено", headers={"Cache-Control": "no-store"})
+    entries, _ = load_connection_data(config, user)
+    client = select_connection(entries, connection_id)
+    suffix = "" if connection_id == "primary" else "-reserve"
+    filename = f"vpn-{user.client_email}{suffix}.png"
     return Response(
         content=make_qr_png_bytes(client.vless_link),
         media_type="image/png",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={"Cache-Control": "no-store", "Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
@@ -924,80 +997,20 @@ def download_hiddify_options(
 
 
 @app.get("/portal/sub/{token}.yaml", name="subscription_clash_yaml")
-def subscription_clash_yaml(
-    token: str,
-    config: AppConfig = Depends(get_config),
-) -> Response:
-    user = resolve_subscription_user(config, token)
-    try:
-        client, _ = load_client_data(config, user)
-    except LookupError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-    content = build_clash_yaml_from_vless_link(
-        vless_link=client.vless_link,
-        profile_name=f"vpn-{client.email}",
-        split_ru=True,
-        extra_nodes=config.extra_nodes,
-    )
-    return clash_profile_response(content=content, filename=f"vpn-{client.email}.yaml")
+def subscription_clash_yaml(token: str, config: AppConfig = Depends(get_config)) -> Response:
+    return connection_subscription_response(config, resolve_subscription_user(config, token))
 
 
 @app.get("/portal/sub/{token}", name="subscription_clash")
-def subscription_clash(
-    token: str,
-    format: str | None = None,
-    config: AppConfig = Depends(get_config),
-) -> Response:
-    user = resolve_subscription_user(config, token)
-    try:
-        client, _ = load_client_data(config, user)
-    except LookupError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-    if format in ("hiddify", "links"):
-        return hiddify_subscription_response(
-            vless_link=client.vless_link,
-            extra_nodes=config.extra_nodes,
-        )
-
-    content = build_clash_yaml_from_vless_link(
-        vless_link=client.vless_link,
-        profile_name=f"vpn-{client.email}",
-        split_ru=True,
-        extra_nodes=config.extra_nodes,
-    )
-    return clash_profile_response(content=content, filename=f"vpn-{client.email}.yaml")
+def subscription_clash(token: str, format: str | None = None,
+                       config: AppConfig = Depends(get_config)) -> Response:
+    return connection_subscription_response(config, resolve_subscription_user(config, token), format)
 
 
 @app.get("/portal/clash.yaml")
-def download_clash_yaml(
-    request: Request,
-    config: AppConfig = Depends(get_config),
-    serializer: URLSafeTimedSerializer = Depends(get_serializer),
-) -> Response:
-    user_or_redirect = require_user(request, config, serializer)
-    if isinstance(user_or_redirect, RedirectResponse):
-        return user_or_redirect
-    user = user_or_redirect
-
-    try:
-        client, _ = load_client_data(config, user)
-    except LookupError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-
-    content = build_clash_yaml_from_vless_link(
-        vless_link=client.vless_link,
-        profile_name=f"vpn-{client.email}",
-        split_ru=True,
-        extra_nodes=config.extra_nodes,
-    )
-    filename = f"vpn-{client.email}.yaml"
-    return Response(
-        content=content.encode("utf-8"),
-        media_type="application/x-yaml; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-            "Cache-Control": "no-store",
-        },
-    )
+def download_clash_yaml(request: Request, config: AppConfig = Depends(get_config),
+                        serializer: URLSafeTimedSerializer = Depends(get_serializer)) -> Response:
+    user = require_user(request, config, serializer)
+    if isinstance(user, RedirectResponse):
+        return user
+    return connection_subscription_response(config, user)

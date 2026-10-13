@@ -26,6 +26,7 @@ from telegram.ext import (
 
 from app.admin_service import AdminPrincipal, AdminService, AdminServiceError
 from app.config import AppConfig, PortalUser
+from app.quota_composition import _admin_caller_kwargs, _legacy_caller_adapters
 from app.telegram_store import TelegramStore
 from app.xui_admin import XuiAdmin
 from app.xui_db import XuiDatabase
@@ -65,6 +66,7 @@ class TelegramBotContext:
         self.store = store
         self.xui_ro = XuiDatabase(config.xui_db_path)
         self.xui_admin = XuiAdmin(config.xui_db_path)
+        self.store, self.xui_admin = _legacy_caller_adapters(config, self.store, self.xui_admin)
 
     def portal_user(self, username: str) -> PortalUser | None:
         return self.config.users.get(username)
@@ -92,12 +94,7 @@ class TelegramBotContext:
         return None
 
     def admin_service(self) -> AdminService:
-        return AdminService(
-            config=self.config,
-            store=self.store,
-            xui_ro=self.xui_ro,
-            xui_admin=self.xui_admin,
-        )
+        return AdminService(**_admin_caller_kwargs(self.config, self.store, self.xui_ro, self.xui_admin))
 
 
 def _user_keyboard(bot_ctx: TelegramBotContext, username: str) -> ReplyKeyboardMarkup:

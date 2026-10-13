@@ -17,6 +17,25 @@ xui_db_path: /etc/x-ui/x-ui.db
 # Inbound по remark в панели
 inbound_remark: family-reality
 
+# Подготовка worker. Включение запрещено до полной приёмки caller cutover.
+# Загрузка этих настроек не создаёт файлы и не соединяется с сокетами.
+quota_worker:
+  enabled: false
+  accounts: []
+  ledger_path: /var/lib/family-quota/quota.db
+  command_socket: /run/family-quota/command.sock
+  broker_socket: /run/family-quota/broker.sock
+
+# Управляемый резерв: включать только после отдельно согласованного VPS-пилота.
+# Без connections остаётся одно основное подключение; inbound_remark пользователя
+# имеет приоритет для primary. Credentials здесь не хранятся.
+# connections:
+#   - connection_id: primary
+#     node_id: primary
+#   - connection_id: reserve
+#     node_id: primary
+#     inbound_remark: family-reality-reserve
+
 # Лог посещений (домены из access.log Xray) — только для admin_usernames
 visit_log:
   enabled: true

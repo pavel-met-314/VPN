@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import secrets
+import json
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Iterator, Literal
+from typing import Callable, Iterator, Literal
 
 GMT3 = timezone(timedelta(hours=3))
 
@@ -49,6 +50,10 @@ class TelegramStoreError(RuntimeError):
     def __init__(self, code: Literal["REQUEST_BUSY", "IDEMPOTENCY_CONFLICT"]) -> None:
         super().__init__(code)
         self.code = code
+
+
+class QuotaPolicyConflict(RuntimeError):
+    """Permanent mismatch; quota command stays pending for manual review."""
 
 
 class TelegramStore:
@@ -148,7 +153,104 @@ class TelegramStore:
                 )
                 """
             )
+            conn.execute("""CREATE TABLE IF NOT EXISTS quota_policy_receipts (
+                command_id TEXT PRIMARY KEY, request_id INTEGER UNIQUE,
+                payload TEXT NOT NULL, proof TEXT NOT NULL, created_at TEXT NOT NULL)""")
             conn.commit()
+
+    def finalize_quota_policy(self, command: dict, *, fault: Callable[[], None] | None = None) -> dict:
+        """Atomically apply policy/request/receipt; caller validates journal context."""
+        command_id = command["command_id"]
+        account, email, actor = command["account"], command["email"], command.get("actor_id")
+        action, request_id = command["action"], command["payment_request_id"]
+        if any(not isinstance(value, str) or not value for value in (command_id, account, email)):
+            raise ValueError("INVALID_POLICY_IDENTITY")
+        principal = None
+        if "principal" in command:
+            from app.quota_transport import Principal
+            principal = Principal.from_dict(command["principal"])
+            if "actor_id" in command or principal.kind == "system":
+                raise ValueError("TRUSTED_PRINCIPAL_REQUIRED")
+            actor = principal.subject if principal.kind == "telegram_admin" else None
+            if action == "approve_payment" and principal.kind != "telegram_admin":
+                raise ValueError("TRUSTED_PRINCIPAL_REQUIRED")
+        elif type(actor) is not int or not 0 < actor <= 2**63-1:
+            raise ValueError("TRUSTED_ACTOR_REQUIRED")
+        if action not in ("extend", "approve_payment", "require_payment", "set_free", "disable"):
+            raise ValueError("INVALID_POLICY_ACTION")
+        if ((action == "approve_payment" and (type(request_id) is not int or not 0 < request_id <= 2**63-1))
+                or (action != "approve_payment" and request_id is not None)):
+            raise ValueError("INVALID_POLICY_REQUEST")
+        source_paid, target_paid = command["source"]["paid"], command["target"]["paid"]
+        if type(source_paid) is not bool or type(target_paid) is not bool:
+            raise ValueError("BOOLEAN_POLICY_REQUIRED")
+        expected_paid = (True if action in ("extend", "require_payment") else
+                         False if action == "set_free" else source_paid)
+        if target_paid != expected_paid:
+            raise ValueError("INVALID_POLICY_TARGET")
+        payload = json.dumps(command, sort_keys=True, separators=(",", ":"))
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if principal is not None:
+                    from app.quota_finance import require_financial_version
+                    require_financial_version(conn)
+                if request_id is not None:
+                    from app.quota_finance import claim_from_prepared, has_owned_claim
+                    if principal is not None:
+                        # Ownership is bound to command+principal+days+mapping,
+                        # not merely the numeric admin of a processing request.
+                        claim = conn.execute("SELECT command_id,payload FROM quota_payment_claims "
+                                             "WHERE request_id=?", (request_id,)).fetchone()
+                        if (claim is None or claim["command_id"] != command_id
+                                or claim["payload"] != claim_from_prepared(command)):
+                            raise QuotaPolicyConflict("PAYMENT_NOT_OWNED")
+                    elif has_owned_claim(conn, request_id):
+                        raise QuotaPolicyConflict("PAYMENT_OWNED_BY_COMMAND")
+                prior = conn.execute("SELECT payload,proof FROM quota_policy_receipts WHERE command_id=?",
+                                     (command_id,)).fetchone()
+                if prior is not None:
+                    if prior["payload"] != payload:
+                        raise QuotaPolicyConflict("POLICY_RECEIPT_CONFLICT")
+                    # A receipt is historical evidence, not permission to ignore later drift.
+                    row = conn.execute("SELECT requires_payment FROM billing_policy WHERE username=?", (account,)).fetchone()
+                    if row is None or int(row[0]) != int(target_paid):
+                        raise QuotaPolicyConflict("POLICY_DRIFT")
+                    if request_id is not None:
+                        request = self._get_payment_request(conn, request_id)
+                        if (request is None or request.status != "approved" or request.username != account
+                                or request.client_email != email or request.admin_chat_id != actor):
+                            raise QuotaPolicyConflict("PAYMENT_DRIFT")
+                    conn.rollback()
+                    return json.loads(prior["proof"])
+                row = conn.execute("SELECT requires_payment FROM billing_policy WHERE username=?", (account,)).fetchone()
+                current = int(row[0]) if row is not None else 0
+                if current not in (0, 1) or current != int(source_paid):
+                    raise QuotaPolicyConflict("POLICY_DRIFT")
+                if request_id is not None:
+                    if conn.execute("SELECT 1 FROM quota_policy_receipts WHERE request_id=?", (request_id,)).fetchone():
+                        raise QuotaPolicyConflict("PAYMENT_ALREADY_FINALIZED")
+                    request = self._get_payment_request(conn, request_id)
+                    if (request is None or request.username != account or request.client_email != email
+                            or request.status != "processing" or request.admin_chat_id != actor):
+                        raise QuotaPolicyConflict("PAYMENT_NOT_OWNED")
+                conn.execute("""INSERT INTO billing_policy(username,requires_payment,updated_at) VALUES(?,?,?)
+                    ON CONFLICT(username) DO UPDATE SET requires_payment=excluded.requires_payment,
+                    updated_at=excluded.updated_at""", (account, int(target_paid), self._now_iso()))
+                if request_id is not None:
+                    conn.execute("""UPDATE payment_requests SET status='approved',resolved_at=?
+                        WHERE id=? AND status='processing' AND admin_chat_id=?""",
+                                 (self._now_iso(), request_id, actor))
+                proof = dict(verified=True, command_id=command_id, payment_request_id=request_id, paid=target_paid)
+                conn.execute("INSERT INTO quota_policy_receipts VALUES(?,?,?,?,?)",
+                             (command_id, request_id, payload, json.dumps(proof), self._now_iso()))
+                if fault is not None:
+                    fault()
+                conn.commit()
+                return proof
+            except BaseException:
+                conn.rollback()
+                raise
 
     def create_link_token(self, username: str, *, ttl_seconds: int) -> str:
         token = secrets.token_urlsafe(16)
@@ -372,6 +474,11 @@ class TelegramStore:
 
     def release_payment_request(self, request_id: int, *, admin_chat_id: int) -> bool:
         with self._connect() as conn:
+            from app.quota_finance import has_owned_claim
+            conn.execute("BEGIN IMMEDIATE")
+            if has_owned_claim(conn, request_id):
+                conn.rollback()
+                return False
             cursor = conn.execute(
                 """
                 UPDATE payment_requests
@@ -408,6 +515,11 @@ class TelegramStore:
         else:
             return False
         with self._connect() as conn:
+            from app.quota_finance import has_owned_claim
+            conn.execute("BEGIN IMMEDIATE")
+            if has_owned_claim(conn, request_id):
+                conn.rollback()
+                return False
             cursor = conn.execute(query, parameters)
             conn.commit()
         return cursor.rowcount == 1
@@ -420,6 +532,7 @@ class TelegramStore:
         action: str,
         target_username: str,
         payment_request_id: int | None = None,
+        allow_processing: bool = False,
     ) -> tuple[AdminActionRecord, bool]:
         with self._connect() as conn:
             cursor = conn.execute(
@@ -453,31 +566,34 @@ class TelegramStore:
                 or record.payment_request_id != payment_request_id
             ):
                 raise TelegramStoreError("IDEMPOTENCY_CONFLICT")
-            if record.status == "processing":
+            if record.status == "processing" and not allow_processing:
                 raise TelegramStoreError("REQUEST_BUSY")
             return record, False
 
-    def complete_admin_action(self, action_id: int, *, result_json: str) -> None:
+    def complete_admin_action(self, action_id: int, *, result_json: str,
+                              recover_failed: bool = False) -> None:
         with self._connect() as conn:
             conn.execute(
                 """
                 UPDATE admin_actions
                 SET status = 'succeeded', result_json = ?, error_code = NULL, completed_at = ?
-                WHERE id = ? AND status = 'processing'
+                WHERE id = ? AND (status = 'processing' OR (? = 1 AND status = 'failed'))
                 """,
-                (result_json, self._now_iso(), action_id),
+                (result_json, self._now_iso(), action_id, int(recover_failed)),
             )
             conn.commit()
 
-    def fail_admin_action(self, action_id: int, *, error_code: str) -> None:
+    def fail_admin_action(
+        self, action_id: int, *, error_code: str, result_json: str | None = None,
+    ) -> None:
         with self._connect() as conn:
             conn.execute(
                 """
                 UPDATE admin_actions
-                SET status = 'failed', error_code = ?, result_json = NULL, completed_at = ?
+                SET status = 'failed', error_code = ?, result_json = ?, completed_at = ?
                 WHERE id = ? AND status = 'processing'
                 """,
-                (error_code, self._now_iso(), action_id),
+                (error_code, result_json, self._now_iso(), action_id),
             )
             conn.commit()
 
@@ -489,6 +605,11 @@ class TelegramStore:
         admin_chat_id: int,
     ) -> bool:
         with self._connect() as conn:
+            from app.quota_finance import has_owned_claim
+            conn.execute("BEGIN IMMEDIATE")
+            if has_owned_claim(conn, request_id):
+                conn.rollback()
+                return False
             row = conn.execute(
                 "SELECT status FROM payment_requests WHERE id = ?",
                 (request_id,),

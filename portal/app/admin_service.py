@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Literal, cast
 
 from app.config import AppConfig, PortalUser
@@ -14,8 +14,8 @@ from app.telegram_store import (
     TelegramStore,
     TelegramStoreError,
 )
-from app.xui_admin import ExtendResult, XuiAdmin
-from app.xui_db import ClientTraffic, XuiDatabase
+from app.xui_admin import ExtendResult, XuiAdmin, XuiApplyError, format_expiry_ms
+from app.xui_db import ClientTraffic, XuiDatabase, format_bytes
 
 logger = logging.getLogger("family-portal.admin-service")
 
@@ -118,11 +118,14 @@ class AdminService:
         store: TelegramStore,
         xui_ro: XuiDatabase,
         xui_admin: XuiAdmin,
+        quota_entry=None,
+        quota_service=None,
     ) -> None:
         self._config = config
         self._store = store
         self._xui_ro = xui_ro
         self._xui_admin = xui_admin
+        self._quota_entry, self._quota_service = quota_entry, quota_service
 
     def get_summary(self) -> AdminSummary:
         users = self.list_users()
@@ -171,6 +174,8 @@ class AdminService:
 
     def require_payment(self, username: str, *, principal: AdminPrincipal, idempotency_key: str) -> AdminActionResult:
         user = self._user_or_error(username)
+        if self._quota_managed(user):
+            return self._quota_action('require_payment', user, principal, idempotency_key)
         record, replay = self._begin_action(
             action="require_payment", user=user, principal=principal, idempotency_key=idempotency_key
         )
@@ -180,6 +185,9 @@ class AdminService:
             expiry = self._xui_admin.expire_client_now(
                 inbound_remark=self._inbound(user), client_email=user.client_email
             )
+        except XuiApplyError as exc:
+            self._fail(record, "PARTIAL_FAILURE", exc.result)
+            raise AdminServiceError("PARTIAL_FAILURE") from exc
         except Exception as exc:
             self._fail(record, "XUI_WRITE_FAILED")
             raise AdminServiceError("XUI_WRITE_FAILED") from exc
@@ -187,6 +195,8 @@ class AdminService:
 
     def set_free(self, username: str, *, principal: AdminPrincipal, idempotency_key: str) -> AdminActionResult:
         user = self._user_or_error(username)
+        if self._quota_managed(user):
+            return self._quota_action('set_free', user, principal, idempotency_key)
         record, replay = self._begin_action(
             action="set_free", user=user, principal=principal, idempotency_key=idempotency_key
         )
@@ -196,6 +206,9 @@ class AdminService:
             expiry = self._xui_admin.clear_client_expiry(
                 inbound_remark=self._inbound(user), client_email=user.client_email
             )
+        except XuiApplyError as exc:
+            self._fail(record, "PARTIAL_FAILURE", exc.result)
+            raise AdminServiceError("PARTIAL_FAILURE") from exc
         except Exception as exc:
             self._fail(record, "XUI_WRITE_FAILED")
             raise AdminServiceError("XUI_WRITE_FAILED") from exc
@@ -203,6 +216,8 @@ class AdminService:
 
     def extend_default_period(self, username: str, *, principal: AdminPrincipal, idempotency_key: str) -> AdminActionResult:
         user = self._user_or_error(username)
+        if self._quota_managed(user):
+            return self._quota_action('extend_30_days', user, principal, idempotency_key)
         record, replay = self._begin_action(
             action="extend_30_days", user=user, principal=principal, idempotency_key=idempotency_key
         )
@@ -214,6 +229,9 @@ class AdminService:
                 client_email=user.client_email,
                 days=self._config.telegram.payment.days,
             )
+        except XuiApplyError as exc:
+            self._fail(record, "PARTIAL_FAILURE", exc.result)
+            raise AdminServiceError("PARTIAL_FAILURE") from exc
         except Exception as exc:
             self._fail(record, "XUI_WRITE_FAILED")
             raise AdminServiceError("XUI_WRITE_FAILED") from exc
@@ -222,6 +240,8 @@ class AdminService:
     def approve_payment_request(self, request_id: int, *, principal: AdminPrincipal, idempotency_key: str) -> AdminActionResult:
         request = self._request_or_error(request_id)
         user = self._user_or_error(request.username)
+        if self._quota_managed(user):
+            return self._quota_action('approve_payment_request', user, principal, idempotency_key, request_id)
         record, replay = self._begin_action(
             action="approve_payment_request", user=user, principal=principal,
             idempotency_key=idempotency_key, payment_request_id=request_id,
@@ -250,6 +270,10 @@ class AdminService:
                 inbound_remark=self._inbound(user), client_email=user.client_email,
                 days=self._config.telegram.payment.days,
             )
+        except XuiApplyError as exc:
+            # Оплаченный срок уже записан: заявку не возвращаем в pending.
+            self._fail(record, "PARTIAL_FAILURE", exc.result)
+            raise AdminServiceError("PARTIAL_FAILURE") from exc
         except Exception as exc:
             self._release(claimed, principal.telegram_user_id)
             self._fail(record, "XUI_WRITE_FAILED")
@@ -260,10 +284,10 @@ class AdminService:
                 admin_chat_id=principal.telegram_user_id,
             )
         except Exception as exc:
-            self._fail(record, "PARTIAL_FAILURE")
+            self._fail(record, "PARTIAL_FAILURE", expiry)
             raise AdminServiceError("PARTIAL_FAILURE") from exc
         if not finalized:
-            self._fail(record, "PARTIAL_FAILURE")
+            self._fail(record, "PARTIAL_FAILURE", expiry)
             raise AdminServiceError("PARTIAL_FAILURE")
         result = self._result(record, "approve_payment_request", user, expiry, requires_payment, request_id)
         return self._complete(record, result)
@@ -312,6 +336,50 @@ class AdminService:
             raise self._store_error(exc) from exc
         return self._view_from_traffic(user, requires_payment, linked, pending, traffic)
 
+    def _quota_managed(self, user: PortalUser) -> bool:
+        return self._quota_entry is not None and user.username in self._quota_entry.accounts
+
+    def _quota_action(self, action, user, principal, key, request_id=None):
+        if principal.telegram_user_id not in self._quota_entry.admin_ids:
+            raise AdminServiceError('XUI_WRITE_FAILED')
+        try:
+            record, _ = self._store.begin_admin_action(idempotency_key=key,
+                admin_telegram_id=principal.telegram_user_id, action=action,
+                target_username=user.username, payment_request_id=request_id, allow_processing=True)
+            if record.status == 'succeeded':
+                payload = json.loads(record.result_json)
+                payload['replayed'] = True
+                return AdminActionResult(**payload)
+            mapped = {'extend_30_days':'extend', 'approve_payment_request':'approve_payment'}.get(action,action)
+            days = self._config.telegram.payment.days if mapped in ('extend','approve_payment') else 0
+            command = self._quota_entry.submit('admin-action:' + str(record.id),
+                account=user.username, actor_id=principal.telegram_user_id, action=mapped,
+                days=days, payment_request_id=request_id)
+            if command['state'] != 'confirmed':
+                raise AdminServiceError('REQUEST_BUSY')
+            target = command['execution']['target']
+            expiry = ExtendResult(user.client_email,target['expiry'],
+                                  format_expiry_ms(target['expiry']),target['enable'])
+            result = self._result(record,action,user,expiry,target['paid'],request_id)
+            if command.get('access_status') == 'unknown':
+                result = replace(result, vpn_state='unknown')
+            elif command.get('access_status') == 'denied':
+                result = replace(result, vpn_state='disabled')
+            # Only a confirmed durable quota command may recover a lost admin
+            # response. No legacy writer or second payment finalization here.
+            self._store.complete_admin_action(record.id,result_json=json.dumps(asdict(result)),
+                                               recover_failed=True)
+            return result
+        except AdminServiceError:
+            raise
+        except TelegramStoreError as exc:
+            raise AdminServiceError(cast(ErrorCode,exc.code)) from exc
+        except ValueError as exc:
+            code = 'IDEMPOTENCY_CONFLICT' if str(exc)=='IDEMPOTENCY_CONFLICT' else 'REQUEST_BUSY'
+            raise AdminServiceError(code) from exc
+        except Exception as exc:
+            raise AdminServiceError('PARTIAL_FAILURE') from exc
+
     def _view_from_traffic(self, user: PortalUser, requires_payment: bool, linked: bool, pending: PaymentRequest | None, traffic: ClientTraffic | None) -> AdminUserView:
         if traffic is None:
             state: VpnState = "unknown"
@@ -321,6 +389,13 @@ class AdminService:
             expiry_ms, expiry_display = traffic.expiry_time, traffic.expiry_human
             used_bytes, used_display = traffic.used, traffic.used_human
             last_online_ms, last_online_display = traffic.last_online, traffic.last_online_human
+            if self._quota_managed(user) and self._quota_service is not None:
+                view = self._quota_service.access(user.username,traffic=traffic,
+                    requires_payment=requires_payment,now_ms=self._quota_entry.clock())
+                state = 'unknown' if view.status == 'unknown' else state if view.allowed else 'disabled'
+                if view.quota is not None:
+                    used_bytes = view.quota.used_bytes
+                    used_display = format_bytes(used_bytes)
         return AdminUserView(user.username, user.display_name, user.client_email, requires_payment, linked, state, expiry_ms, expiry_display, used_bytes, used_display, last_online_ms, last_online_display, pending.id if pending else None)
 
     def _payment_view(self, request: PaymentRequest) -> PaymentRequestView:
@@ -349,19 +424,22 @@ class AdminService:
         try:
             self._store.set_requires_payment(user.username, requires_payment)
         except Exception as exc:
-            self._fail(record, "PARTIAL_FAILURE")
+            self._fail(record, "PARTIAL_FAILURE", expiry)
             raise AdminServiceError("PARTIAL_FAILURE") from exc
         return self._complete(record, self._result(record, action, user, expiry, requires_payment, None))
 
     def _result(self, record: AdminActionRecord, action: ActionName, user: PortalUser, expiry: ExtendResult | None, requires_payment: bool, request_id: int | None) -> AdminActionResult:
         expiry_ms = expiry.expiry_ms if expiry else None
-        return AdminActionResult(record.id, action, user.username, user.client_email, requires_payment, self._state_for_expiry(expiry_ms), expiry_ms, expiry.expiry_display if expiry else None, request_id, False, None)
+        return AdminActionResult(record.id, action, user.username, user.client_email, requires_payment, "disabled" if expiry is not None and not expiry.enable else self._state_for_expiry(expiry_ms), expiry_ms, expiry.expiry_display if expiry else None, request_id, False, None)
 
     def _complete(self, record: AdminActionRecord, result: AdminActionResult) -> AdminActionResult:
         try:
             self._store.complete_admin_action(record.id, result_json=json.dumps(asdict(result), separators=(",", ":")))
         except Exception as exc:
-            self._fail(record, "PARTIAL_FAILURE")
+            snapshot = (ExtendResult(result.client_email, result.expiry_ms,
+                                     result.expiry_display or "", result.vpn_state != "disabled")
+                        if result.expiry_ms is not None else None)
+            self._fail(record, "PARTIAL_FAILURE", snapshot)
             raise AdminServiceError("PARTIAL_FAILURE") from exc
         return result
 
@@ -386,9 +464,15 @@ class AdminService:
         except Exception:
             logger.exception("cannot release payment request %s", request.id)
 
-    def _fail(self, record: AdminActionRecord, code: ErrorCode) -> None:
+    def _fail(self, record: AdminActionRecord, code: ErrorCode, expiry: ExtendResult | None = None) -> None:
         try:
-            self._store.fail_admin_action(record.id, error_code=code)
+            if expiry is None:
+                self._store.fail_admin_action(record.id, error_code=code)
+            else:
+                self._store.fail_admin_action(
+                    record.id, error_code=code,
+                    result_json=json.dumps(asdict(expiry), separators=(",", ":")),
+                )
         except Exception:
             logger.exception("cannot save failed admin action %s", record.id)
 

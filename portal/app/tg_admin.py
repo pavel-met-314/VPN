@@ -14,6 +14,7 @@ from fastapi.routing import APIRoute
 
 from app.admin_service import AdminPrincipal, AdminService, AdminServiceError
 from app.config import AppConfig
+from app.quota_composition import _admin_caller_kwargs
 from app.telegram_store import TelegramStore
 from app.telegram_webapp_auth import TelegramInitDataError, validate_admin_init_data
 from app.xui_admin import XuiAdmin
@@ -137,12 +138,8 @@ def create_tg_admin_router(
     ) -> AdminService:
         if store is None:
             raise ApiError(503, "STORE_WRITE_FAILED", "Сервис биллинга временно недоступен", True)
-        return AdminService(
-            config=config,
-            store=store,
-            xui_ro=XuiDatabase(config.xui_db_path),
-            xui_admin=XuiAdmin(config.xui_db_path),
-        )
+        return AdminService(**_admin_caller_kwargs(config, store,
+            XuiDatabase(config.xui_db_path), XuiAdmin(config.xui_db_path)))
 
     async def action_result(call: Callable[[], object]) -> object:
         try:

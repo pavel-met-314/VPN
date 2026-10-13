@@ -17,6 +17,8 @@ from pathlib import Path
 
 from app.config import AppConfig, load_config
 from app.telegram_notify import notify_admins
+from app import diagnostic_health
+from app.xui_db import XuiDatabase
 
 logger = logging.getLogger("family-portal.health_monitor")
 
@@ -35,6 +37,9 @@ class CheckResult:
     name: str
     ok: bool
     detail: str
+    connection_id: str | None = None
+    port: int | None = None
+    code: str | None = None
 
 
 def check_xui_service() -> CheckResult:
@@ -52,12 +57,34 @@ def check_xui_service() -> CheckResult:
     return CheckResult("x-ui", result.returncode == 0 and status == "active", status)
 
 
-def check_tcp(host: str, port: int) -> CheckResult:
+def check_tcp(host: str, port: int, connection_id: str = "primary") -> CheckResult:
+    name = f"Reality :{port} ({connection_id})"
     try:
         with socket.create_connection((host, port), timeout=5):
-            return CheckResult("Reality :443", True, f"{host}:{port} отвечает")
+            return CheckResult(name, True, f"{host}:{port} отвечает", connection_id, port)
     except OSError as exc:
-        return CheckResult("Reality :443", False, f"{host}:{port}: {exc}")
+        return CheckResult(name, False, f"{host}:{port}: {exc}", connection_id, port)
+
+
+def connection_checks(config: AppConfig) -> list[CheckResult]:
+    if not config.connections:
+        return [check_tcp(config.public_address, 443)]
+    result = []
+    db = XuiDatabase(config.xui_db_path)
+    for spec in config.connections:
+        remark = spec.inbound_remark or config.inbound_remark
+        try:
+            port, enabled = db.get_inbound_endpoint(remark)
+            if enabled:
+                result.append(check_tcp(config.public_address, port, spec.connection_id))
+            else:
+                result.append(CheckResult(f"Reality :{port} ({spec.connection_id})", True,
+                                          "Inbound отключён", spec.connection_id, port, "DISABLED"))
+        except Exception:
+            result.append(CheckResult(f"Reality ({spec.connection_id})", False,
+                                      "Конфигурация временно недоступна", spec.connection_id,
+                                      code="UNAVAILABLE"))
+    return result
 
 
 def check_portal(port: int) -> CheckResult:
@@ -93,9 +120,18 @@ def run(config: AppConfig) -> int:
 
     checks = [
         check_xui_service(),
-        check_tcp(config.public_address, 443),
+        *connection_checks(config),
         check_portal(config.port),
     ]
+    try:
+        diagnostic_health.record(config.telegram.db_path,
+                                 [{"name": check.name, "ok": check.ok,
+                                   "code": check.code or ("OK" if check.ok else "FAILED"),
+                                   **({"connection_id": check.connection_id, "port": check.port}
+                                      if check.connection_id else {})} for check in checks]
+                                 + diagnostic_health.network_checks())
+    except Exception:
+        logger.warning("diagnostic history unavailable")
     failed = [check for check in checks if not check.ok]
     state = load_state()
     previous_status = str(state.get("status", "unknown"))
@@ -118,7 +154,7 @@ def run(config: AppConfig) -> int:
             sent = notify_admins(
                 config,
                 f"✅ VPN снова работает\nВремя: {now}\n"
-                "• x-ui: active\n• Reality :443: отвечает\n• Портал: отвечает",
+                + "\n".join(f"• {check.name}: {check.detail}" for check in checks),
             )
             if sent:
                 previous_status = "up"

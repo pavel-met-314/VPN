@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlparse
 
@@ -62,6 +62,50 @@ class ExtraNode:
 
 
 @dataclass(frozen=True)
+class ManagedConnection:
+    connection_id: str
+    node_id: str = "primary"
+    inbound_remark: str | None = None
+
+
+@dataclass(frozen=True)
+class _QuotaClientConfig:
+    enabled: bool = False
+    accounts: frozenset[str] = frozenset()
+    ledger_path: Path = Path("/var/lib/family-quota/quota.db")
+    command_socket: Path = Path("/run/family-quota/command.sock")
+    broker_socket: Path = Path("/run/family-quota/broker.sock")
+
+
+def _load_quota_clients(raw: Any, *, users: dict[str, PortalUser]) -> _QuotaClientConfig:
+    if (type(raw) is not dict or set(raw) - {
+            "enabled", "accounts", "ledger_path", "command_socket", "broker_socket"}
+            or type(raw.get("enabled", False)) is not bool):
+        raise ValueError("INVALID_QUOTA_CLIENT_CONFIGURATION")
+    # Staging only: never silently activate a subset of the production callers.
+    if raw.get("enabled", False):
+        raise ValueError("QUOTA_CALLER_CUTOVER_NOT_ACCEPTED")
+    accounts = raw.get("accounts", [])
+    if (type(accounts) is not list or any(type(account) is not str or not account
+            or account not in users for account in accounts)
+            or len(set(accounts)) != len(accounts)):
+        raise ValueError("INVALID_QUOTA_CLIENT_CONFIGURATION")
+    paths = {}
+    for key, default in (("ledger_path", "/var/lib/family-quota/quota.db"),
+                         ("command_socket", "/run/family-quota/command.sock"),
+                         ("broker_socket", "/run/family-quota/broker.sock")):
+        value = raw.get(key, default)
+        if (type(value) is not str or not value or any(ord(char) < 32 for char in value)
+                or not (Path(value).is_absolute() or PurePosixPath(value).is_absolute())
+                or ".." in Path(value).parts or ".." in PurePosixPath(value).parts):
+            raise ValueError("INVALID_QUOTA_CLIENT_CONFIGURATION")
+        paths[key] = Path(value)
+    if len(set(paths.values())) != 3:
+        raise ValueError("INVALID_QUOTA_CLIENT_CONFIGURATION")
+    return _QuotaClientConfig(accounts=frozenset(accounts), **paths)
+
+
+@dataclass(frozen=True)
 class AppConfig:
     host: str
     port: int
@@ -74,6 +118,9 @@ class AppConfig:
     telegram: TelegramConfig
     mtproxy: MtproxyConfig
     extra_nodes: tuple[ExtraNode, ...]
+    connections: tuple[ManagedConnection, ...] = ()
+    quota_clients: _QuotaClientConfig = _QuotaClientConfig()
+    _quota_routing: object | None = None  # Explicit trusted injection; never loaded from YAML.
 
 
 def _load_telegram_config(raw: dict[str, Any]) -> TelegramConfig:
@@ -181,6 +228,35 @@ def load_config(path: str | Path) -> AppConfig:
         if name and link.startswith("vless://"):
             extra_nodes.append(ExtraNode(name=name, vless_link=link))
 
+    connections: list[ManagedConnection] = []
+    connection_raw = raw.get("connections", [])
+    if not isinstance(connection_raw, list):
+        raise ValueError("connections должен быть списком")
+    seen: set[str] = set()
+    for item in connection_raw:
+        if not isinstance(item, dict) or set(item) - {"connection_id", "node_id", "inbound_remark"}:
+            raise ValueError("Некорректное описание подключения")
+        identifier = item.get("connection_id")
+        node = item.get("node_id", "primary")
+        remark = item.get("inbound_remark")
+        if identifier not in ("primary", "reserve") or identifier in seen or node != "primary":
+            raise ValueError("Некорректная роль или неподдерживаемый узел")
+        if remark is not None and (not isinstance(remark, str) or not remark.strip()):
+            raise ValueError("Некорректный inbound_remark")
+        if identifier == "reserve" and remark is None:
+            raise ValueError("Для reserve требуется inbound_remark")
+        seen.add(identifier)
+        connections.append(ManagedConnection(identifier, node, remark.strip() if remark is not None else None))
+    if connections and connections[0].connection_id != "primary":
+        raise ValueError("Первым подключением должно быть primary")
+    if connections and extra_nodes:
+        raise ValueError("Legacy extra_nodes требует отдельного сопоставления")
+    for user in users.values():
+        remarks = [user.inbound_remark or spec.inbound_remark or raw.get("inbound_remark", "family-reality")
+                   if spec.connection_id == "primary" else spec.inbound_remark for spec in connections]
+        if len(remarks) != len(set(remarks)):
+            raise ValueError("Подключения пользователя должны иметь разные inbound")
+
     return AppConfig(
         host=server.get("host", "127.0.0.1"),
         port=int(server.get("port", 3180)),
@@ -199,4 +275,6 @@ def load_config(path: str | Path) -> AppConfig:
         telegram=telegram,
         mtproxy=mtproxy,
         extra_nodes=tuple(extra_nodes),
+        connections=tuple(connections),
+        quota_clients=_load_quota_clients(raw.get("quota_worker", {}), users=users),
     )

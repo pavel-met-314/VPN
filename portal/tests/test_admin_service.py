@@ -110,7 +110,8 @@ def test_finalization_failure_after_xui_is_partial_and_not_retried() -> None:
     with unittest.TestCase().assertRaisesRegex(AdminServiceError, "PARTIAL_FAILURE"):
         service.approve_payment_request(11, principal=principal(), idempotency_key="key")
 
-    store.fail_admin_action.assert_called_with(7, error_code="PARTIAL_FAILURE")
+    assert store.fail_admin_action.call_args.args == (7,)
+    assert store.fail_admin_action.call_args.kwargs["error_code"] == "PARTIAL_FAILURE"
 
     store.begin_admin_action.return_value = (
         AdminActionRecord(

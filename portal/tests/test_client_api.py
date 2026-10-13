@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import tempfile
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +20,62 @@ from app.xui_db import ClientLink, ClientTraffic
 
 
 class ClientSessionTests(unittest.TestCase):
+    def test_safe_replay_restart_expired_access_and_no_plaintext(self) -> None:
+        with tempfile.TemporaryDirectory() as directory, patch("app.client_sessions.time.time", return_value=1000):
+            path = Path(directory) / "bot.db"
+            store = ClientSessionStore(path, "test-secret")
+            _, token = store.create("alice", "Test phone")
+            result = store.refresh_result(token, "a" * 32)
+            restarted = ClientSessionStore(path, "test-secret")
+            with patch("app.client_sessions.time.time", return_value=2000):
+                repeated = restarted.refresh_result(token, "a" * 32)
+                self.assertEqual(repeated[:2], result[:2])
+                self.assertEqual(repeated[2], 0)
+                self.assertEqual(repeated[3], result[3] - 1000)
+                fresh = restarted.refresh_result(repeated[1], "b" * 32)
+                self.assertEqual(fresh[2], 900)
+            with closing(sqlite3.connect(path)) as conn:
+                rows = str(conn.execute("SELECT * FROM client_refresh_replay").fetchall())
+                self.assertNotIn(token, rows)
+                self.assertNotIn(result[0], rows)
+                self.assertNotIn(result[1], rows)
+                self.assertNotIn("a" * 32, rows)
+            with self.assertRaises(SessionError):
+                store.refresh_result(token, "a" * 32)
+            with self.assertRaises(SessionError):
+                store.username_for_access(fresh[0])
+
+    def test_safe_concurrent_commit_is_one_rotation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "bot.db"
+            store = ClientSessionStore(path, "test-secret")
+            _, token = store.create("alice", "Test phone")
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                results = list(pool.map(lambda _: store.refresh_result(token, "a" * 32), range(6)))
+            self.assertTrue(all(result[:2] == results[0][:2] for result in results))
+            with closing(sqlite3.connect(path)) as conn:
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM client_device_refresh_history").fetchone()[0], 1)
+
+    def test_safe_revocation_expiry_and_wrong_id(self) -> None:
+        for reason in ("logout", "admin", "expired", "wrong_id", "legacy", "wrong_secret"):
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as directory:
+                store = ClientSessionStore(Path(directory) / "bot.db", "test-secret")
+                with patch("app.client_sessions.time.time", return_value=1000):
+                    _, token = store.create("alice", "Test phone")
+                    result = store.refresh_result(token, "a" * 32)
+                if reason == "logout":
+                    store.revoke(result[0])
+                elif reason == "admin":
+                    store.revoke_session(token.partition(".")[0])
+                if reason == "wrong_secret":
+                    store = ClientSessionStore(store.db_path, "changed-secret")
+                clock = 1000 + 2592000 if reason == "expired" else 1001
+                with patch("app.client_sessions.time.time", return_value=clock), self.assertRaises(SessionError):
+                    if reason == "legacy":
+                        store.refresh(token)
+                    else:
+                        store.refresh_result(token, "b" * 32 if reason == "wrong_id" else "a" * 32)
+
     def test_rotation_and_replay_revokes_device(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             store = ClientSessionStore(Path(directory) / "bot.db")
@@ -54,6 +113,7 @@ class ClientApiTests(unittest.TestCase):
             public_address="vpn.example",
             inbound_remark="family",
             session_secret="test-only-secret",
+            connections=(),
         )
         app = FastAPI()
         app.include_router(create_client_router(lambda: self.config))
@@ -135,6 +195,33 @@ class ClientApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["detail"]["code"], "HTTPS_REQUIRED")
 
+    def test_safe_endpoint_strict_body_and_echo(self) -> None:
+        store = ClientSessionStore(self.config.telegram.db_path)
+        _, token = store.create("alice", "Test phone")
+        url = "/portal/api/client/v1/sessions/refresh-safe"
+        body = {"refresh_token": token, "refresh_request_id": "a" * 32}
+        for invalid in (None, "A" * 32, "a" * 31, "g" * 32, 123):
+            response = self.client.post(url, json={**body, "refresh_request_id": invalid})
+            self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.client.post(url, json={"refresh_token": token}).status_code, 422)
+        self.assertEqual(self.client.post(url, json={**body, "unexpected": "field"}).status_code, 422)
+        sensitive = {**body, "unexpected": "synthetic-password-secret"}
+        rejected = self.client.post(url, json=sensitive)
+        self.assertEqual(rejected.json(), {"detail": {"code": "INVALID_REFRESH_REQUEST"}})
+        self.assertNotIn(token, rejected.text)
+        self.assertNotIn("a" * 32, rejected.text)
+        self.assertNotIn("synthetic-password-secret", rejected.text)
+        self.assertEqual(rejected.headers["cache-control"], "no-store")
+        first = self.client.post(url, json=body)
+        second = self.client.post(url, json=body)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.headers["cache-control"], "no-store")
+        self.assertEqual(first.json()["refresh_request_id"], "a" * 32)
+        self.assertEqual(first.json()["access_token"], second.json()["access_token"])
+        self.assertEqual(first.json()["refresh_token"], second.json()["refresh_token"])
+        legacy = self.client.post("/portal/api/client/v1/sessions/refresh", json={"refresh_token": token})
+        self.assertEqual(legacy.status_code, 401)
+
 
 class FakeXuiDatabase:
     def __init__(self, db_path: Path) -> None:
@@ -142,6 +229,9 @@ class FakeXuiDatabase:
 
     def get_client_traffic(self, client_email: str) -> ClientTraffic:
         return ClientTraffic(up=0, down=0, total_limit=0, expiry_time=0, last_online=0)
+
+    def get_client_binding(self, client_email: str, remark: str):
+        return [SimpleNamespace(inbound_enabled=True, client={"enable": True})]
 
     def get_client_link(
         self, *, inbound_remark: str, client_email: str, public_address: str

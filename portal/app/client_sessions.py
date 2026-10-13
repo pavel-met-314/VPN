@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import re
 import secrets
 import sqlite3
 import time
@@ -35,8 +37,9 @@ def _session_id(token: str) -> str:
 class ClientSessionStore:
     """Отдельные отзывные сессии приложения в существующей SQLite бота."""
 
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, session_secret: str | None = None) -> None:
         self.db_path = db_path
+        self.session_secret = session_secret
         with self._connect() as conn:
             conn.execute(
                 """
@@ -51,6 +54,16 @@ class ClientSessionStore:
                     revoked INTEGER NOT NULL DEFAULT 0,
                     created_at INTEGER NOT NULL,
                     updated_at INTEGER NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS client_refresh_replay (
+                    session_id TEXT PRIMARY KEY,
+                    source_hash TEXT NOT NULL,
+                    request_hash TEXT NOT NULL,
+                    generation_seed TEXT NOT NULL
                 )
                 """
             )
@@ -114,19 +127,51 @@ class ClientSessionStore:
         return str(row["username"])
 
     def refresh(self, token: str) -> tuple[str, str]:
+        access, refresh, _, _ = self.refresh_result(token)
+        return access, refresh
+
+    def _successor(self, session_id: str, seed: str, kind: str) -> str:
+        if not self.session_secret:
+            raise ValueError("session_secret required for idempotent refresh")
+        value = hmac.new(
+            self.session_secret.encode(),
+            f"family-vpn-refresh-v1:{kind}:{session_id}:{seed}".encode(),
+            hashlib.sha256,
+        ).digest()
+        return f"{session_id}.{base64.urlsafe_b64encode(value).decode().rstrip('=')}"
+
+    def refresh_result(
+        self, token: str, request_id: str | None = None,
+    ) -> tuple[str, str, int, int]:
+        if request_id is not None and not re.fullmatch(r"[a-f0-9]{32}", request_id):
+            raise ValueError("Invalid refresh_request_id")
         session_id = _session_id(token)
         now = int(time.time())
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
                 """
-                SELECT refresh_hash, refresh_expires_at, revoked
+                SELECT refresh_hash, refresh_expires_at, access_hash, access_expires_at, revoked
                 FROM client_device_sessions WHERE id = ?
                 """,
                 (session_id,),
             ).fetchone()
             if row is None or row["revoked"]:
                 raise SessionError("AUTH_REQUIRED")
+            if request_id is not None and row["refresh_expires_at"] > now:
+                cached = conn.execute(
+                    "SELECT * FROM client_refresh_replay WHERE session_id = ?",
+                    (session_id,),
+                ).fetchone()
+                if (cached is not None
+                    and hmac.compare_digest(cached["source_hash"], _digest(token))
+                    and hmac.compare_digest(cached["request_hash"], _digest(request_id))):
+                    access = self._successor(session_id, cached["generation_seed"], "access")
+                    refresh = self._successor(session_id, cached["generation_seed"], "refresh")
+                    if (hmac.compare_digest(row["refresh_hash"], _digest(refresh))
+                        and hmac.compare_digest(row["access_hash"], _digest(access))):
+                        return (access, refresh, max(0, row["access_expires_at"] - now),
+                                row["refresh_expires_at"] - now)
             if not hmac.compare_digest(row["refresh_hash"], _digest(token)):
                 replay = conn.execute(
                     """
@@ -149,8 +194,20 @@ class ClientSessionStore:
                 )
                 conn.commit()
                 raise SessionError("AUTH_REQUIRED")
-            access = _new_token(session_id)
-            refresh = _new_token(session_id)
+            if request_id is None:
+                access = _new_token(session_id)
+                refresh = _new_token(session_id)
+                conn.execute("DELETE FROM client_refresh_replay WHERE session_id = ?", (session_id,))
+            else:
+                seed = secrets.token_hex(32)
+                access = self._successor(session_id, seed, "access")
+                refresh = self._successor(session_id, seed, "refresh")
+                conn.execute(
+                    """INSERT OR REPLACE INTO client_refresh_replay
+                    (session_id, source_hash, request_hash, generation_seed)
+                    VALUES (?, ?, ?, ?)""",
+                    (session_id, row["refresh_hash"], _digest(request_id), seed),
+                )
             conn.execute(
                 """
                 INSERT INTO client_device_refresh_history (session_id, token_hash, used_at)
@@ -170,7 +227,7 @@ class ClientSessionStore:
                     now + REFRESH_TTL, now, session_id,
                 ),
             )
-        return access, refresh
+        return access, refresh, ACCESS_TTL, REFRESH_TTL
 
     def revoke(self, access_token: str) -> None:
         session_id = _session_id(access_token)

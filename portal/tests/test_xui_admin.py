@@ -11,7 +11,7 @@ from app.xui_db import XuiDatabase
 
 
 class XuiAdminTests(unittest.TestCase):
-    def test_set_free_enables_canonical_3x_ui_client(self) -> None:
+    def test_set_free_preserves_disabled_canonical_client(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database_path = Path(directory) / "x-ui.db"
             self._create_database(database_path)
@@ -33,11 +33,11 @@ class XuiAdminTests(unittest.TestCase):
                 ).fetchone()
             finally:
                 conn.close()
-            self.assertEqual(client, (1, 0))
+            self.assertEqual(client, (0, 0))
 
             traffic = XuiDatabase(database_path).get_client_traffic("user09")
             self.assertIsNotNone(traffic)
-            self.assertTrue(traffic.enable)
+            self.assertFalse(traffic.enable)
             self.assertEqual(traffic.expiry_time, 0)
 
     def test_extend_enables_canonical_3x_ui_client(self) -> None:
