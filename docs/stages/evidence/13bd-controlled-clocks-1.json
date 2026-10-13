@@ -1,0 +1,260 @@
+{
+  "runtime_accepted": false,
+  "scenarios": [
+    {
+      "admission_code": null,
+      "admission_deadline": 9.0,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 8999.0,
+      "name": "before_guard",
+      "original_expiry": 15.0,
+      "reason": "reconciled",
+      "runtime_accepted": false,
+      "status": "fresh",
+      "synthetic_runtime": true,
+      "wall_age_ms": 8999
+    },
+    {
+      "admission_code": "FENCE_GUARD_PENDING",
+      "admission_deadline": null,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 9000.0,
+      "name": "at_guard",
+      "original_expiry": 15.0,
+      "reason": "lease_expiring",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 9000
+    },
+    {
+      "admission_code": "FENCE_GUARD_PENDING",
+      "admission_deadline": null,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 9001.0,
+      "name": "after_guard",
+      "original_expiry": 15.0,
+      "reason": "lease_expiring",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 9001
+    },
+    {
+      "admission_code": "FENCE_GUARD_PENDING",
+      "admission_deadline": null,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 5.536,
+      "mono_age_ms": 5536.0,
+      "name": "wall_forward_at_mono_5536",
+      "original_expiry": 15.0,
+      "reason": "lease_expiring",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 9000
+    },
+    {
+      "admission_code": null,
+      "admission_deadline": 9.0,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 5536.0,
+      "name": "wall_backward",
+      "original_expiry": 15.0,
+      "reason": "clock_rollback",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": -1
+    },
+    {
+      "admission_code": null,
+      "admission_deadline": 3.463000000000001,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 3.463000000000001,
+      "mono_age_ms": -1.0,
+      "name": "mono_rollback",
+      "original_expiry": 15.0,
+      "reason": "clock_rollback",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 5536
+    },
+    {
+      "admission_code": null,
+      "admission_deadline": 9.536,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": null,
+      "guard_start": null,
+      "mono_age_ms": 5536.0,
+      "name": "missing_lease",
+      "original_expiry": 15.0,
+      "reason": "observation_unverified",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 5536
+    },
+    {
+      "admission_code": null,
+      "admission_deadline": 9.0,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 5536.0,
+      "name": "generation_change",
+      "original_expiry": 15.0,
+      "reason": "generation_or_period_changed",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 5536
+    },
+    {
+      "admission_code": null,
+      "admission_deadline": 9.0,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 5536.0,
+      "name": "period_change",
+      "original_expiry": 15.0,
+      "reason": "generation_or_period_changed",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 5536
+    },
+    {
+      "admission_code": "FENCE_GUARD_PENDING",
+      "admission_deadline": null,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 9000.0,
+      "name": "wall_backward_after_guard",
+      "original_expiry": 15.0,
+      "reason": "lease_expiring",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 0
+    },
+    {
+      "admission_code": "FENCE_GUARD_PENDING",
+      "admission_deadline": null,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 15001.0,
+      "name": "monotonic_expired_wall_young",
+      "original_expiry": 15.0,
+      "reason": "stale",
+      "runtime_accepted": false,
+      "status": "fenced",
+      "synthetic_runtime": true,
+      "wall_age_ms": 5536
+    },
+    {
+      "admission_code": null,
+      "admission_deadline": 9.0,
+      "checks": {
+        "expected_membership": true,
+        "expected_reason": true,
+        "expected_status": true,
+        "no_lease_extension": true
+      },
+      "expiry": 15.0,
+      "guard_start": 9.0,
+      "mono_age_ms": 5536.0,
+      "name": "unlimited_wall_backward",
+      "original_expiry": 15.0,
+      "reason": "unlimited",
+      "runtime_accepted": false,
+      "status": "unlimited",
+      "synthetic_runtime": true,
+      "wall_age_ms": -1
+    }
+  ],
+  "schema_version": 1,
+  "scope": "controlled_clocks_synthetic_runtime",
+  "source_sha256": {
+    "portal/app/quota_broker_client.py": "81cf507af345941a3dd313fc946d2949c23339b9b21ebfa971a4e5ae92eb2fd4",
+    "portal/app/quota_collector.py": "4ee5725700c9291a9b9eb249663464cf98e2aaff60a9fcbca1461092111639df",
+    "portal/app/quota_gate.py": "7659c8aa7521eee2767626db87b1ccf1a706a8a4a53d42e247b5d9354822a947",
+    "portal/app/quota_runtime_adapters.py": "b8aaaf063d4196461764509ce696e4bf6e501ff5b5fa8759b6cf9d1ee5a32465",
+    "portal/app/quota_store.py": "020e361f943dd4ce1d0f75c1b65c6a0df1379fd0fbfefd953759f26cd24ad990",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13au-worker-broker-xray-lab.py": "153b28eb64d9d1ed14edf64c46cf7f215119b4b7e0ff1752a2e905b89004bc64",
+    "scripts/13bd-early-fence-diagnosis-lab.py": "87718b55f721d4e6ad96fd9981e49f9f3c8dfdb38b42b5c98317f589d811bccd",
+    "scripts/family-quota-broker": "6087a60fa37376f1417b1a52ef6e59f25f7c47955bfda43d63c2b0c479bf6077",
+    "scripts/tests/test_13bd_early_fence_diagnosis.py": "8e3095efb9d67a06db7375eeed7983859da2d2103271f7930ee40d59a0a648b3"
+  },
+  "status": "controlled_checks_passed"
+}
