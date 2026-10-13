@@ -1,0 +1,84 @@
+#!/usr/bin/python3 -I
+"""Fixed read-only privileged operation; accepts no arguments or input paths."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import uuid
+
+BINARY = Path('/usr/local/x-ui/bin/xray-linux-amd64')
+
+
+def read(path, limit):
+    with path.open('rb') as stream:
+        value = stream.read(limit + 1)
+    if len(value) > limit:
+        raise ValueError('INPUT_TOO_LARGE')
+    return value.decode('utf-8')
+
+
+def starttime(proc, pid):
+    value = read(proc / str(pid) / 'stat', 8192).strip()
+    match = re.fullmatch(r'([1-9][0-9]*) \((.*)\) (.*)', value, re.DOTALL)
+    if match is None or int(match[1]) != pid:
+        raise ValueError('INVALID_PROCESS')
+    fields = match[3].split()
+    if len(fields) < 20 or not fields[19].isascii() or not fields[19].isdigit():
+        raise ValueError('INVALID_PROCESS')
+    ticks = int(fields[19])
+    if not 0 < ticks <= 2**64 - 1:
+        raise ValueError('INVALID_PROCESS')
+    return ticks
+
+
+def discover(parent, *, proc=Path('/proc'), binary=BINARY):
+    parent_ticks = starttime(proc, parent)
+    boot = read(proc / 'sys/kernel/random/boot_id', 128).strip()
+    if str(uuid.UUID(boot)) != boot.lower():
+        raise ValueError('INVALID_BOOT')
+    approved = binary.stat()
+    children = set()
+    for task in (proc / str(parent) / 'task').glob('*/children'):
+        children.update(read(task, 65536).split())
+    candidates = []
+    for child in children:
+        if not child.isascii() or not child.isdigit() or int(child) <= 0:
+            raise ValueError('INVALID_CHILD')
+        pid = int(child)
+        try:
+            before = starttime(proc, pid)
+            exe = (proc / child / 'exe').stat()
+            after = starttime(proc, pid)
+            if before != after:
+                raise ValueError('PROCESS_CHANGED')
+            if (exe.st_dev, exe.st_ino) == (approved.st_dev, approved.st_ino):
+                candidates.append((pid, before, exe.st_dev, exe.st_ino))
+        except FileNotFoundError:
+            continue
+    if len(candidates) != 1 or starttime(proc, parent) != parent_ticks:
+        raise ValueError('CORE_UNAVAILABLE_OR_CHANGED')
+    return boot.lower() + ':' + ':'.join(str(item) for item in candidates[0])
+
+
+def main():
+    if os.geteuid() != 0 or len(sys.argv) != 1:
+        raise ValueError('FIXED_ROOT_OPERATION_REQUIRED')
+    result = subprocess.run(['/bin/systemctl', 'show', 'x-ui',
+                             '--property=MainPID', '--value'],
+                            env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LANG': 'C'},
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=2)
+    parent = result.stdout.strip()
+    if (result.returncode or len(parent) > 20 or not parent.isascii()
+            or not parent.isdigit() or int(parent) <= 0):
+        raise ValueError('PARENT_UNAVAILABLE')
+    return {'schema_version': 1, 'generation': discover(int(parent))}
+
+
+if __name__ == '__main__':
+    try:
+        print(json.dumps(main(), sort_keys=True))
+    except Exception:
+        print('{"status":"UNAVAILABLE"}')
+        raise SystemExit(1)

@@ -1,0 +1,28 @@
+[Unit]
+Description=Family VPN user02 shadow accounting (no enforcement)
+After=x-ui.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/family-quota-shadow-user02
+ExecStart=/usr/bin/python3 -E -s -B -m app.quota_shadow_worker --config /etc/family-quota-shadow-user02.json
+UMask=0077
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/family-quota-shadow-user02
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+TasksMax=16
+CPUQuota=10%
+
+[Install]
+WantedBy=multi-user.target

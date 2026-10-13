@@ -1,0 +1,25 @@
+# Prepared only. Install/start requires separate approval.
+[Unit]
+Description=Bounded Family VPN synthetic shadow accounting
+After=x-ui.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/family-quota-shadow/13g-quota-shadow.py --directory /var/lib/family-quota-shadow --duration 900 --interval 5
+TimeoutStartSec=960
+TimeoutStopSec=10
+Restart=no
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/family-quota-shadow
+CapabilityBoundingSet=CAP_SYS_PTRACE
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+CPUQuota=10%
+TasksMax=16
