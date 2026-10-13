@@ -1,0 +1,1750 @@
+#!/usr/bin/python3 -I
+"""Standalone stdlib broker kernel. No imports from writable portal code.
+
+Import never starts a service or action. Explicit --serve requires root socket
+activation, protected configuration and operator-attested runtime acceptance.
+"""
+from contextlib import closing, contextmanager
+import hashlib
+import ipaddress
+import json
+import math
+import os
+from pathlib import Path
+import re
+import selectors
+import signal
+import socket
+import sqlite3
+import stat
+import struct
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+MAX_INT = 2**63 - 1
+STALE_MS = 15000
+FENCE_CYCLE_SECONDS = 5.0
+FENCE_GUARD_SECONDS = FENCE_CYCLE_SECONDS + 1.0
+FENCE_ACCOUNT_SECONDS = 4.0
+REQUEST_KEYS = {"action_id", "account", "period", "intent_ids", "operation",
+                "target_hash", "old_generation"}
+
+
+class Unavailable(RuntimeError):
+    def __init__(self, code="BROKER_UNAVAILABLE"):
+        self.code = code
+        super().__init__(code)
+
+
+class BudgetConnection(sqlite3.Connection):
+    """Refresh SQLite busy wait before each statement/commit in the active slot."""
+    def _wait_budget(self):
+        remaining = self.budget()
+        if remaining <= 0:
+            raise Unavailable("DEADLINE")
+        super().execute("PRAGMA busy_timeout=" + str(int(min(0.5, remaining) * 1000)))
+
+    def execute(self, *args, **kwargs):
+        self._wait_budget()
+        return super().execute(*args, **kwargs)
+
+    def commit(self):
+        self._wait_budget()
+        return super().commit()
+
+
+def number(value):
+    if type(value) is not int or not 0 <= value <= MAX_INT:
+        raise Unavailable("INVALID_NUMBER")
+    return value
+
+
+def identifier(value):
+    if (not isinstance(value, str) or not 1 <= len(value) <= 128
+            or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+        raise Unavailable("INVALID_IDENTITY")
+    return value
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True,
+        separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+
+def validate_request(request):
+    if type(request) is not dict or set(request) != REQUEST_KEYS:
+        raise Unavailable("INVALID_REQUEST")
+    for key in ("action_id", "account", "period", "old_generation"):
+        identifier(request[key])
+    if request["operation"] not in ("disable_new", "disable_and_terminate"):
+        raise Unavailable("INVALID_OPERATION")
+    ids = request["intent_ids"]
+    if (type(ids) is not list or not 1 <= len(ids) <= 32
+            or any(type(item) is not int or not 0 < item <= MAX_INT for item in ids)
+            or ids != sorted(set(ids))):
+        raise Unavailable("INVALID_INTENTS")
+    target_hash = request["target_hash"]
+    if (not isinstance(target_hash, str) or len(target_hash) != 64
+            or any(char not in "0123456789abcdef" for char in target_hash)):
+        raise Unavailable("INVALID_TARGET")
+
+
+class LedgerSource:
+    """Fixed ledger path supplied by trusted deployment, always mode=ro.
+
+    No worker imports, no locks/callbacks into the worker and no DB mutations.
+    Source observations must name a durable complete stable observe event.
+    """
+    def __init__(self, path, accounts):
+        self.path, self.accounts = Path(path).resolve(), frozenset(accounts)
+
+    def connect(self):
+        budget = getattr(self, "_budget", lambda: 0.5)
+        conn = sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True,
+                               timeout=min(0.5, budget()), factory=BudgetConnection)
+        conn.budget = budget
+        conn.set_progress_handler(lambda: int(budget() <= 0), 100)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA query_only=ON")
+            conn.execute("BEGIN")
+        except Exception:
+            conn.close()
+            raise
+        return conn
+
+    def account(self, conn, account):
+        if account not in self.accounts:
+            raise Unavailable("ACCOUNT_FORBIDDEN")
+        row = conn.execute("SELECT * FROM accounts WHERE account=?", (account,)).fetchone()
+        if row is None:
+            raise Unavailable("ACCOUNT_UNAVAILABLE")
+        period = conn.execute("SELECT * FROM periods WHERE account=? AND period=?",
+                              (account, row["period"])).fetchone()
+        if period is None:
+            raise Unavailable("PERIOD_UNAVAILABLE")
+        for key in ("revision", "valid_at", "attempt_at"):
+            number(row[key])
+        for key in ("legacy", "delta", "limit_bytes"):
+            number(period[key])
+        number(period["legacy"] + period["delta"])
+        return dict(row), dict(period)
+
+    def current(self, account):
+        with closing(self.connect()) as conn:
+            row, period = self.account(conn, account)
+            reasons = {item[0] for item in conn.execute(
+                "SELECT reason FROM blocks WHERE account=?", (account,))}
+            pending = bool(conn.execute("SELECT 1 FROM intents WHERE account=? "
+                "AND state NOT IN ('done','superseded')", (account,)).fetchone())
+            for table, column, settled in (("commands", "id", "confirmed"),
+                                           ("quota_inbox", "command_id", "completed")):
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                                (table,)).fetchone():
+                    # table/column/settled constants only, never caller SQL names.
+                    pending = pending or bool(conn.execute(
+                        "SELECT " + column + " FROM " + table + " WHERE account=? AND state!=?",
+                        (account, settled)).fetchone())
+            return dict(account=account, period=row["period"], generation=row["generation"],
+                        revision=row["revision"], valid_at=row["valid_at"],
+                        attempt_at=row["attempt_at"], limit_bytes=period["limit_bytes"],
+                        reasons=sorted(reasons), pending=pending)
+
+    def observation(self, account, event_id):
+        identifier(event_id)
+        with closing(self.connect()) as conn:
+            row, period = self.account(conn, account)
+            event = conn.execute("SELECT payload,result FROM events WHERE id=?",
+                                 (event_id,)).fetchone()
+            if event is None:
+                raise Unavailable("OBSERVATION_UNAVAILABLE")
+            payload, result = json.loads(event[0]), json.loads(event[1])
+            number(result.get("revision"))
+            number(result.get("valid_at"))
+            number(payload.get("observed_ms"))
+            counters = payload.get("counters")
+            if (payload.get("operation") != "observe" or payload.get("account") != account
+                    or payload.get("stable") is not True or type(counters) is not dict
+                    or set(counters) != {"uplink", "downlink"}
+                    or any(type(value) is not int or not 0 <= value <= MAX_INT
+                           for value in counters.values())
+                    or "observation_issue" not in result or result["observation_issue"] is not None
+                    or result.get("revision") != row["revision"]
+                    or result.get("period_id") != row["period"]
+                    or result.get("account") != account
+                    or payload.get("generation") != row["generation"]
+                    or payload.get("observed_ms") != row["valid_at"]
+                    or row["attempt_at"] != row["valid_at"]
+                    or result.get("valid_at") != row["valid_at"]):
+                raise Unavailable("OBSERVATION_UNAVAILABLE")
+            checkpoint = conn.execute("SELECT uplink,downlink FROM checkpoints "
+                "WHERE account=? AND generation=?", (account, row["generation"])).fetchone()
+            if (checkpoint is None
+                    or tuple(checkpoint) != (counters["uplink"], counters["downlink"])):
+                raise Unavailable("OBSERVATION_UNAVAILABLE")
+            return dict(account=account, period=row["period"], generation=row["generation"],
+                        revision=row["revision"], valid_at=row["valid_at"],
+                        limit_bytes=period["limit_bytes"], event_id=event_id)
+
+    def target(self, request):
+        validate_request(request)
+        with closing(self.connect()) as conn:
+            account, _ = self.account(conn, request["account"])
+            if account["period"] != request["period"]:
+                raise Unavailable("PERIOD_CHANGED")
+            target = None
+            for intent_id in request["intent_ids"]:
+                row = conn.execute("SELECT * FROM intents WHERE id=?", (intent_id,)).fetchone()
+                if (row is None or row["account"] != request["account"]
+                        or row["period"] != request["period"]
+                        or row["action"] != request["operation"]
+                        or row["state"] not in ("awaiting_new_connections", "awaiting_termination")
+                        or row["reason"] not in {"quota", "manual", "billing", "expiry", "stale"}
+                        or (row["reason"] == "stale") != (row["action"] == "disable_new")):
+                    raise Unavailable("INTENT_UNAVAILABLE")
+                if not conn.execute("SELECT 1 FROM blocks WHERE account=? AND reason=?",
+                                    (row["account"], row["reason"])).fetchone():
+                    raise Unavailable("REASON_UNAVAILABLE")
+                execution = json.loads(row["execution"])
+                policy = execution.get("target")
+                if (execution.get("broker_reserved") is not True
+                        or execution.get("request") != request
+                        or type(policy) is not dict
+                        or set(policy) != {"fingerprint", "expiry", "enable"}
+                        or policy["enable"] is not False
+                        or digest(policy) != request["target_hash"]
+                        or target is not None and target != policy):
+                    raise Unavailable("TARGET_UNAVAILABLE")
+                number(policy["expiry"])
+                target = policy
+            return target
+
+
+class Broker:
+    """Separate lock/process boundary: never imports or acquires WorkerGate.
+
+    Runtime adapter must be deployment-trusted and enforce every deadline;
+    capabilities cannot be inferred from file existence or CLI success alone.
+    """
+    def __init__(self, *, journal_path, source, runtime, accounts, clock,
+                 monotonic=time.monotonic, boot_id=None, initialization_fault=None):
+        self.path, self.source, self.runtime = Path(journal_path).resolve(), source, runtime
+        self.accounts = dict(accounts)  # account -> approved expected role names
+        if not self.accounts or any(not roles or len(set(roles)) != len(roles)
+                or any(not isinstance(role, str) or not role for role in roles)
+                for roles in self.accounts.values()):
+            raise Unavailable("INVALID_ALLOWLIST")
+        self.clock, self.monotonic = clock, monotonic
+        self.boot = boot_id or Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+        self.session = uuid.uuid4().hex
+        self._runtime_lock = threading.RLock()
+        self._budget_local = threading.local()
+        self._fencing = threading.Event()
+        if isinstance(source, LedgerSource):
+            source._budget = self._remaining_budget
+        self._leases = {}
+        self._finite = {}
+        self._last_wall = None
+        self._last_mono = None
+        with closing(self.connect(create=True)) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            tables = {row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'")}
+            expected = {"broker_schema", "actions", "action_intents",
+                        "restart_generations", "fences"}
+            if tables:
+                versions = conn.execute("SELECT version FROM broker_schema").fetchall()
+                if tables != expected or versions != [(1,)]:
+                    raise Unavailable("UNKNOWN_BROKER_SCHEMA")
+                columns = {
+                    "actions": ["action_id", "payload", "target", "state"],
+                    "action_intents": ["intent_id", "action_id"],
+                    "restart_generations": ["generation", "action_id"],
+                    "fences": ["account", "active", "reason", "generation",
+                               "revision", "valid_at"],
+                }
+                for table, names in columns.items():
+                    if [row[1] for row in conn.execute(
+                            "PRAGMA table_info(" + table + ")")] != names:
+                        raise Unavailable("UNKNOWN_BROKER_SCHEMA")
+                    info = conn.execute("PRAGMA table_info(" + table + ")").fetchall()
+                    if info[0][5] != 1 or any(row[5] for row in info[1:]):
+                        raise Unavailable("UNKNOWN_BROKER_SCHEMA")
+                    required = len(info) if table != "fences" else 3
+                    if any(row[3] != 1 for row in info[1:required]):
+                        raise Unavailable("UNKNOWN_BROKER_SCHEMA")
+                schema = conn.execute(
+                    "SELECT sql FROM sqlite_master WHERE name='actions'").fetchone()
+                normalized = "".join(schema[0].split()).lower()
+                if "check(statein('attempt_reserved','action_returned'))" not in normalized:
+                    raise Unavailable("UNKNOWN_BROKER_SCHEMA")
+            else:
+                conn.execute("CREATE TABLE broker_schema(version INTEGER NOT NULL)")
+                conn.execute("INSERT INTO broker_schema VALUES(1)")
+                conn.execute("""CREATE TABLE actions(action_id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL, target TEXT NOT NULL, state TEXT NOT NULL
+                    CHECK(state IN ('attempt_reserved','action_returned')))""")
+                conn.execute("CREATE TABLE action_intents("
+                             "intent_id INTEGER PRIMARY KEY,action_id TEXT NOT NULL)")
+                conn.execute("CREATE TABLE restart_generations("
+                             "generation TEXT PRIMARY KEY,action_id TEXT NOT NULL)")
+                conn.execute("""CREATE TABLE fences(
+                    account TEXT PRIMARY KEY,active INTEGER NOT NULL,
+                    reason TEXT NOT NULL,generation TEXT,revision INTEGER,valid_at INTEGER)""")
+            # Cold start never trusts a previous process's in-memory monotonic lease.
+            for account in self.accounts:
+                try:
+                    finite = self.source.current(account)["limit_bytes"] > 0
+                except Exception:
+                    finite = True
+                self._finite[account] = finite
+                prior = conn.execute("SELECT active FROM fences WHERE account=?",
+                                     (account,)).fetchone()
+                if finite or prior is None:
+                    conn.execute("""INSERT INTO fences VALUES(?,?,?,NULL,NULL,NULL)
+                        ON CONFLICT(account) DO UPDATE SET active=1,reason='startup_unverified'""",
+                        (account, int(finite), "startup_unverified" if finite else "unlimited"))
+            if initialization_fault:
+                initialization_fault()
+            conn.commit()
+
+    def connect(self, *, create=False):
+        remaining = self._remaining_budget()
+        if remaining <= 0:
+            raise Unavailable("DEADLINE")
+        conn = sqlite3.connect(self.path.as_uri() + ("?mode=rwc" if create else "?mode=rw"),
+                              uri=True, timeout=min(0.5, remaining), factory=BudgetConnection)
+        conn.budget = self._remaining_budget
+        conn.set_progress_handler(lambda: int(self._remaining_budget() <= 0), 100)
+        return conn
+
+    def _remaining_budget(self):
+        deadline = getattr(self._budget_local, "deadline", None)
+        return 0.5 if deadline is None else max(0.0, deadline - self.monotonic())
+
+    @contextmanager
+    def _locked(self, deadline, *, fence=False):
+        self._deadline(deadline)
+        if not fence:
+            deadline = self._admission_deadline(deadline)
+        if not fence and self._fencing.is_set():
+            raise Unavailable("FENCE_IN_PROGRESS")
+        if not self._runtime_lock.acquire(timeout=max(0.0, deadline - self.monotonic())):
+            raise Unavailable("DEADLINE")
+        previous = getattr(self._budget_local, "deadline", None)
+        try:
+            self._deadline(deadline)
+            if not fence:
+                deadline = self._admission_deadline(deadline)
+            if not fence and self._fencing.is_set():
+                raise Unavailable("FENCE_IN_PROGRESS")
+            self._budget_local.deadline = (
+                min(deadline, previous) if previous is not None else deadline)
+            yield deadline
+        finally:
+            self._budget_local.deadline = previous
+            self._runtime_lock.release()
+
+    def _guard_start(self, lease):
+        # Both clocks constrain safety; a wall-clock jump never grants more time.
+        wall_expiry = self.monotonic() + (
+            STALE_MS - (number(self.clock()) - lease["valid_at"])) / 1000
+        return min(lease["expires"], wall_expiry) - FENCE_GUARD_SECONDS
+
+    def _admission_deadline(self, deadline):
+        # An already admitted action must release the lock before the guard.
+        # Completed enforcement releases admission, but never clears the fence.
+        for lease in tuple(self._leases.values()):
+            if self._finite.get(lease["account"], True) and not lease.get("enforced", False):
+                deadline = min(deadline, self._guard_start(lease))
+        if self.monotonic() >= deadline:
+            raise Unavailable("FENCE_GUARD_PENDING")
+        return deadline
+
+    def _account(self, account):
+        if account not in self.accounts:
+            raise Unavailable("ACCOUNT_FORBIDDEN")
+
+    def _deadline(self, deadline):
+        if (type(deadline) not in {int, float} or not math.isfinite(deadline)
+                or self.monotonic() >= deadline):
+            raise Unavailable("DEADLINE")
+
+    def generation(self, *, deadline):
+        self._deadline(deadline)
+        value = self.runtime.generation(deadline=deadline)
+        self._deadline(deadline)
+        return identifier(value)
+
+    def reserve(self, request, *, deadline, fault=None):
+        validate_request(request)
+        self._account(request["account"])
+        payload = json.dumps(request, sort_keys=True, separators=(",", ":"))
+        with self._locked(deadline) as deadline:
+            self._deadline(deadline)
+            with closing(self.connect()) as conn:
+                prior = conn.execute("SELECT payload FROM actions WHERE action_id=?",
+                                     (request["action_id"],)).fetchone()
+                if prior:
+                    if prior[0] != payload:
+                        raise Unavailable("ACTION_CONFLICT")
+                    return {"status": "reserved", "replayed": True}
+            target = self.source.target(request)
+            if (self.runtime.policy(request["account"], deadline=deadline) != target
+                    or self.generation(deadline=deadline) != request["old_generation"]):
+                raise Unavailable("POLICY_OR_GENERATION_DRIFT")
+            with closing(self.connect()) as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                prior = conn.execute("SELECT payload FROM actions WHERE action_id=?",
+                                     (request["action_id"],)).fetchone()
+                if prior:
+                    if prior[0] != payload:
+                        raise Unavailable("ACTION_CONFLICT")
+                    conn.rollback()
+                    return {"status": "reserved", "replayed": True}
+                try:
+                    for intent_id in request["intent_ids"]:
+                        conn.execute("INSERT INTO action_intents VALUES(?,?)",
+                                     (intent_id, request["action_id"]))
+                    if request["operation"] == "disable_and_terminate":
+                        conn.execute("INSERT INTO restart_generations VALUES(?,?)",
+                                     (request["old_generation"], request["action_id"]))
+                    conn.execute("INSERT INTO actions VALUES(?,?,?,'attempt_reserved')",
+                                 (request["action_id"], payload, json.dumps(target)))
+                except sqlite3.IntegrityError:
+                    raise Unavailable("ACTION_ALREADY_RESERVED") from None
+                if fault:
+                    fault("before_commit")
+                conn.commit()
+            if fault:
+                fault("after_commit")
+            # Short journal transaction has ended; never hold SQLite across RPC.
+            if (self.source.target(request) != target
+                    or self.runtime.policy(request["account"], deadline=deadline) != target
+                    or self.generation(deadline=deadline) != request["old_generation"]):
+                raise Unavailable("POLICY_OR_GENERATION_DRIFT")
+            self.runtime.disable_new(request["account"], deadline=deadline)
+            self._deadline(deadline)
+            if request["operation"] == "disable_and_terminate":
+                if (self.runtime.policy(request["account"], deadline=deadline) != target
+                        or self.source.target(request) != target
+                        or self.generation(deadline=deadline) != request["old_generation"]):
+                    raise Unavailable("POLICY_OR_GENERATION_DRIFT")
+                self.runtime.restart(deadline=deadline)  # fixed service, no caller args
+            if fault:
+                fault("action_returned")
+            with closing(self.connect()) as conn:
+                conn.execute("UPDATE actions SET state='action_returned' WHERE action_id=?",
+                             (request["action_id"],))
+                conn.commit()
+            return {"status": "reserved", "replayed": False}
+
+    def get(self, action_id, *, deadline):
+        identifier(action_id)
+        with self._locked(deadline) as deadline:
+            self._deadline(deadline)
+            with closing(self.connect()) as conn:
+                row = conn.execute("SELECT payload,target FROM actions WHERE action_id=?",
+                                   (action_id,)).fetchone()
+            if row is None:
+                raise Unavailable("ACTION_NOT_FOUND")
+            request, target = json.loads(row[0]), json.loads(row[1])
+            validate_request(request)
+            if (type(target) is not dict or set(target) != {"fingerprint", "expiry", "enable"}
+                    or target["enable"] is not False or digest(target) != request["target_hash"]):
+                raise Unavailable("INVALID_TARGET")
+            number(target["expiry"])
+            self._account(request["account"])
+            current = self.source.current(request["account"])
+            if current["period"] != request["period"]:
+                raise Unavailable("PERIOD_CHANGED")
+            generation = self.generation(deadline=deadline)
+            before = self.runtime.policy(request["account"], deadline=deadline)
+            roles = self.runtime.memberships(request["account"], deadline=deadline)
+            after = self.runtime.policy(request["account"], deadline=deadline)
+            if (before != target or after != target or type(roles) is not dict
+                    or set(roles) != set(self.accounts[request["account"]])
+                    or any(value not in ("absent", "inactive") for value in roles.values())
+                    or self.generation(deadline=deadline) != generation):
+                raise Unavailable("MEMBERSHIP_OR_POLICY_UNAVAILABLE")
+            self._deadline(deadline)
+            checked = number(self.clock())
+            proof = dict(schema_version=2, verified=True,
+                generation=generation, checked_at=checked,
+                new_connections_state_verified=True, existing_sessions_terminated=False,
+                roles_checked=roles, policy=target)
+            result = {"new_connections": proof}
+            if (request["operation"] == "disable_and_terminate"
+                    and generation != request["old_generation"]):
+                gone = self.runtime.old_gone(request["old_generation"], deadline=deadline)
+                if gone is True and self.generation(deadline=deadline) == generation:
+                    self._deadline(deadline)
+                    result["termination"] = dict(schema_version=1,
+                        **{key: request[key] for key in (
+                            "action_id", "target_hash", "intent_ids", "old_generation")},
+                        new_generation=generation, old_process_identity_gone=True,
+                        checked_at=number(self.clock()), roles_checked=roles,
+                        disabled_membership_verified=True, policy_verified=True,
+                        existing_sessions_terminated=True)
+            return result
+
+    def publish_observation(self, account, event_id, *, deadline):
+        self._account(account)
+        with self._locked(deadline) as deadline:
+            observation = self.source.observation(account, event_id)
+            sampled_mono = self.monotonic()
+            now = number(self.clock())
+            if (self._last_wall is not None and now < self._last_wall
+                    or not 0 <= now - observation["valid_at"] <= STALE_MS
+                    or self.generation(deadline=deadline) != observation["generation"]):
+                raise Unavailable("OBSERVATION_UNAVAILABLE")
+            after = number(self.clock())
+            if after < now or not 0 <= after - observation["valid_at"] <= STALE_MS:
+                raise Unavailable("OBSERVATION_UNAVAILABLE")
+            prior = self._leases.get(account)
+            if prior and (observation["period"], observation["revision"],
+                          observation["valid_at"]) == (
+                    prior["period"], prior["revision"], prior["valid_at"]):
+                return {"status": "published", "replayed": True}
+            if prior and observation["valid_at"] < prior["valid_at"]:
+                raise Unavailable("OBSERVATION_REGRESSED")
+            remaining = (STALE_MS - (now - observation["valid_at"])) / 1000
+            # Generation verification consumes lease time; it cannot renew it.
+            expires = sampled_mono + remaining
+            if prior and observation["valid_at"] == prior["valid_at"]:
+                expires = min(expires, prior["expires"])
+            self._leases[account] = dict(observation, expires=expires,
+                                        session=self.session, boot=self.boot)
+            return {"status": "published", "replayed": False}
+
+    def _fence(self, account, reason, current):
+        with closing(self.connect()) as conn:
+            conn.execute("""INSERT INTO fences VALUES(?,1,?,?,?,?)
+                ON CONFLICT(account) DO UPDATE SET active=1,reason=excluded.reason,
+                generation=excluded.generation,revision=excluded.revision,
+                valid_at=excluded.valid_at""",
+                (account, reason, current.get("generation"),
+                 current.get("revision"), current.get("valid_at")))
+            conn.commit()
+
+    def snapshot(self, account):
+        self._account(account)
+        with closing(self.connect()) as conn:
+            row = conn.execute("SELECT active,reason FROM fences WHERE account=?",
+                               (account,)).fetchone()
+        if row is None:
+            raise Unavailable()
+        lease = self._leases.get(account)
+        current = self.source.current(account)
+        finite = current["limit_bytes"] > 0
+        self._finite[account] = finite
+        now = number(self.clock())
+        verified = bool(lease and lease["session"] == self.session
+                        and self.monotonic() <= lease["expires"]
+                        and 0 <= now - lease["valid_at"] <= STALE_MS
+                        and 0 <= current["valid_at"] <= current["attempt_at"] <= now
+                        and current["period"] == lease["period"]
+                        and current["generation"] == lease["generation"])
+        guarding = bool(verified and self.monotonic() >= self._guard_start(lease))
+        return dict(account=account, fenced=finite and (bool(row[0]) or not verified or guarding),
+                    reason=(row[1] if row[0] else "lease_expiring" if guarding
+                            else "reconciled" if verified else "lease_unverified")
+                    if finite else "unlimited",
+                    lease_verified=verified)
+
+    def reconcile_fence(self, account, event_id, *, deadline):
+        self.publish_observation(account, event_id, deadline=deadline)
+        with self._locked(deadline) as deadline:
+            current = self.source.current(account)
+            policy = self.runtime.policy(account, deadline=deadline)
+            roles = self.runtime.memberships(account, deadline=deadline)
+            lease = self._leases.get(account)
+            if (current["reasons"] or current["pending"] or policy.get("enable") is not False
+                    or type(roles) is not dict or set(roles) != set(self.accounts[account])
+                    or any(value not in ("absent", "inactive") for value in roles.values())
+                    or not lease or self.monotonic() >= self._guard_start(lease)
+                    or current["revision"] != lease["revision"]
+                    or current["valid_at"] != lease["valid_at"]
+                    or self.generation(deadline=deadline) != lease["generation"]
+                    or self.runtime.policy(account, deadline=deadline) != policy):
+                raise Unavailable("FENCE_RECOVERY_NOT_VERIFIED")
+            self._deadline(deadline)
+            with closing(self.connect()) as conn:
+                conn.execute("UPDATE fences SET active=0,reason='reconciled' WHERE account=?",
+                             (account,))
+                conn.commit()
+            # No runtime enable here. A future owned recovery path must check the fence.
+            return {"status": "reconciled"}
+
+    def fence_tick(self):
+        """Independent loop: no worker callback, no project gate, never a restart."""
+        result = {}
+        cycle_deadline = self.monotonic() + FENCE_CYCLE_SECONDS
+        self._fencing.set()
+        try:
+            # A bounded command may own the lock while every finite lease still
+            # has headroom. Defer this poll, rather than spending short per-account
+            # slots and stopping the supervisor before enforcement is due.
+            if not self._runtime_lock.acquire(blocking=False):
+                now = self.monotonic()
+                finite = [a for a in self.accounts if self._finite.get(a, True)]
+                if (self._last_wall is None or number(self.clock()) >= self._last_wall) and (
+                        self._last_mono is None or now >= self._last_mono) and all(
+                        a in self._leases and self._leases[a]["session"] == self.session
+                        and self._leases[a]["boot"] == self.boot
+                        and self._guard_start(self._leases[a]) > now for a in finite):
+                    return {a: "deferred" if a in finite else "unlimited"
+                            for a in self.accounts}
+            else:
+                self._runtime_lock.release()
+            for index, account in enumerate(self.accounts):
+                remaining = max(0.0, cycle_deadline - self.monotonic())
+                share = min(FENCE_ACCOUNT_SECONDS, remaining / (len(self.accounts) - index))
+                deadline = min(cycle_deadline, self.monotonic() + share)
+                try:
+                    with self._locked(deadline, fence=True):
+                        result[account] = self._fence_account(account, deadline)
+                except Exception:
+                    result[account] = "unavailable"
+            self._last_wall = number(self.clock())
+            self._last_mono = self.monotonic()
+            return result
+        finally:
+            self._fencing.clear()
+
+    def _fence_account(self, account, deadline):
+        """Lock and SQL/runtime work share one slot; failure never renews its budget."""
+        try:
+            now = number(self.clock())
+            current = self.source.current(account)
+            self._deadline(deadline)
+            self._finite[account] = current["limit_bytes"] > 0
+            if not current["limit_bytes"]:
+                return "unlimited"
+            generation = self.generation(deadline=deadline)
+            lease = self._leases.get(account)
+            reason = None
+            if (self._last_wall is not None and now < self._last_wall
+                    or self._last_mono is not None and self.monotonic() < self._last_mono):
+                reason = "clock_rollback"
+            elif (current["valid_at"] > now or lease is None
+                    or lease["session"] != self.session or lease["boot"] != self.boot):
+                reason = "observation_unverified"
+            elif (self.monotonic() > lease["expires"]
+                    or now - current["valid_at"] > STALE_MS):
+                reason = "stale"
+            elif (generation != lease["generation"]
+                    or current["period"] != lease["period"]):
+                reason = "generation_or_period_changed"
+            elif self.monotonic() >= self._guard_start(lease):
+                reason = "lease_expiring"
+            if reason:
+                self._fence(account, reason, current)
+            if self.snapshot(account)["fenced"]:
+                # Reapply on every tick/new generation; an external panel
+                # must not silently clear a persisted fence.
+                for attempt in range(2):
+                    self._deadline(deadline)
+                    try:
+                        roles = self.runtime.disable_new(account, deadline=deadline)
+                        break
+                    except Unavailable as exc:
+                        # A native commit can cross the adapter's snapshot pair.
+                        # Repeat the complete proof once, inside the SAME slot.
+                        # Mapping/API errors and ineffective removals stay fatal.
+                        if attempt or exc.code != "RUNTIME_DRIFT":
+                            raise
+                        self._deadline(deadline)
+                self._deadline(deadline)
+                # The production adapter returns its full post-removal proof:
+                # all roles, stable native mapping and stable generation. Avoid
+                # repeating the same three CLI reads within the account slot.
+                # Legacy injected adapters returning None still need that read.
+                if roles is None:
+                    roles = self.runtime.memberships(account, deadline=deadline)
+                if (type(roles) is not dict or set(roles) != set(self.accounts[account])
+                        or any(value not in ("absent", "inactive")
+                               for value in roles.values())):
+                    raise Unavailable("FENCE_MEMBERSHIP_UNAVAILABLE")
+                if lease is not None:
+                    lease["enforced"] = True
+                return "fenced"
+            else:
+                return "fresh"
+        except Exception:
+            try:
+                self._fence(account, "enforcement_unavailable", {})
+            except Exception:
+                pass  # Failed journal never becomes verified enforcement.
+            if self._finite[account]:
+                try:
+                    self._deadline(deadline)
+                    self.runtime.disable_new(account, deadline=deadline)
+                except Exception:
+                    pass
+            return "unavailable"
+
+    def run_fences(self, stop):
+        while not stop.is_set():
+            self.fence_tick()
+            stop.wait(0.1)
+
+
+class Endpoint:
+    """Operation ACL is mandatory in addition to future Unix socket file ACL."""
+    def __init__(self, broker, *, worker_uid, portal_uid):
+        self.broker = broker
+        self.worker_uid, self.portal_uid = number(worker_uid), number(portal_uid)
+        if worker_uid == portal_uid:
+            raise Unavailable("SEPARATE_UID_REQUIRED")
+
+    def handle(self, request, *, peer_uid):
+        try:
+            if (type(request) is not dict or type(request.get("schema_version")) is not int
+                    or request["schema_version"] != 1):
+                raise Unavailable("INVALID_REQUEST")
+            operation = request.get("operation")
+            if type(peer_uid) is not int or peer_uid not in (self.worker_uid, self.portal_uid):
+                raise Unavailable("PEER_FORBIDDEN")
+            if peer_uid == self.portal_uid and operation != "snapshot":
+                raise Unavailable("OPERATION_FORBIDDEN")
+            deadline = self.broker.monotonic() + 4
+            base = {"schema_version", "operation"}
+            if operation == "generation" and set(request) == base:
+                result = {"generation": self.broker.generation(deadline=deadline)}
+            elif operation == "reserve_action" and set(request) == base | {"request"}:
+                result = self.broker.reserve(request["request"], deadline=deadline)
+            elif operation == "get_action" and set(request) == base | {"action_id"}:
+                result = self.broker.get(request["action_id"], deadline=deadline)
+            elif operation == "snapshot" and set(request) == base | {"account"}:
+                result = self.broker.snapshot(request["account"])
+            elif (operation in ("publish_observation", "reconcile_fence")
+                    and set(request) == base | {"account", "event_id"}):
+                function = getattr(self.broker, operation)
+                result = function(request["account"], request["event_id"], deadline=deadline)
+            else:
+                raise Unavailable("INVALID_REQUEST")
+            return {"schema_version": 1, "status": "ok", "result": result}
+        except Unavailable as exc:
+            return {"schema_version": 1, "status": "unavailable", "error": {"code": exc.code}}
+        except Exception:
+            return {"schema_version": 1, "status": "unavailable",
+                    "error": {"code": "BROKER_UNAVAILABLE"}}
+
+
+def peer_uid(connection):
+    if not hasattr(socket, "SO_PEERCRED"):
+        raise Unavailable("PEER_CREDENTIALS_UNAVAILABLE")
+    _, uid, _ = struct.unpack("iII", connection.getsockopt(
+        socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+    return uid
+
+
+def bounded_command(argv, *, deadline, limit=4096):
+    """Linux subprocess budget with capped output; argv is trusted code only."""
+    if (os.name != "posix" or not math.isfinite(deadline)
+            or deadline <= time.monotonic()):
+        raise Unavailable("COMMAND_UNAVAILABLE")
+    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, shell=False, start_new_session=True,
+                               env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C"})
+    output = bytearray()
+    try:
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            while selector.get_map() or process.poll() is None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise Unavailable("COMMAND_TIMEOUT")
+                if not selector.get_map():
+                    try:
+                        process.wait(timeout=remaining)
+                    except subprocess.TimeoutExpired as exc:
+                        raise Unavailable("COMMAND_TIMEOUT") from exc
+                    continue
+                for key, _ in selector.select(min(remaining, 0.05)):
+                    chunk = os.read(key.fileobj.fileno(), 4096)
+                    if not chunk:
+                        selector.unregister(key.fileobj)
+                    else:
+                        output.extend(chunk)
+                        if len(output) > limit:
+                            raise Unavailable("COMMAND_OUTPUT_TOO_LARGE")
+        if time.monotonic() >= deadline:
+            raise Unavailable("COMMAND_TIMEOUT")
+        if process.returncode != 0:
+            raise Unavailable("COMMAND_FAILED")
+        return bytes(output)
+    finally:
+        # Also clean up descendants retaining stdout after their parent exits.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait(timeout=0.2)
+        process.stdout.close()
+
+
+class LinuxProcessIdentity:
+    """No paths/PIDs accepted from broker callers; injection is for trusted tests."""
+    def __init__(self, *, proc=Path("/proc"),
+                 binary=Path("/usr/local/x-ui/bin/xray-linux-amd64")):
+        self.proc, self.binary = Path(proc), Path(binary)
+
+    def _read(self, path, limit):
+        with path.open("rb") as stream:
+            raw = stream.read(limit + 1)
+        if len(raw) > limit:
+            raise Unavailable("PROCESS_INPUT_TOO_LARGE")
+        return raw.decode("utf-8")
+
+    def boot(self):
+        value = self._read(self.proc / "sys/kernel/random/boot_id", 128).strip()
+        if str(uuid.UUID(value)) != value:
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+        return value
+
+    def ticks(self, pid):
+        if number(pid) == 0:
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+        raw = self._read(self.proc / str(pid) / "stat", 8192).strip()
+        match = re.fullmatch(r"([1-9][0-9]*) \((.*)\) (.*)", raw, re.DOTALL)
+        if match is None or int(match[1]) != pid:
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+        fields = match[3].split()
+        if (len(fields) < 20 or not fields[19].isascii()
+                or not fields[19].isdigit() or not 0 < int(fields[19]) <= 2**64 - 1):
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+        return int(fields[19])
+
+    def discover(self, parent):
+        boot, parent_ticks = self.boot(), self.ticks(parent)
+        approved = self.binary.stat()
+        tasks = list((self.proc / str(parent) / "task").glob("*/children"))
+        if not tasks:
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+        children = set()
+        for task in tasks:
+            children.update(self._read(task, 65536).split())
+        candidates = []
+        for value in children:
+            if not value.isascii() or not value.isdigit() or int(value) <= 0:
+                raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+            pid = int(value)
+            try:
+                before = self.ticks(pid)
+                exe = (self.proc / value / "exe").stat()
+                after = self.ticks(pid)
+            except FileNotFoundError:
+                continue
+            if before != after:
+                raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+            if (exe.st_dev, exe.st_ino) == (approved.st_dev, approved.st_ino):
+                candidates.append((pid, before, exe.st_dev, exe.st_ino))
+        if (len(candidates) != 1 or self.ticks(parent) != parent_ticks or self.boot() != boot
+                or self.binary.stat() != approved):
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+        pid, ticks, device, inode = candidates[0]
+        exe = (self.proc / str(pid) / "exe").stat()
+        if self.ticks(pid) != ticks or (exe.st_dev, exe.st_ino) != (device, inode):
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+        return boot + ":" + ":".join(str(value) for value in candidates[0])
+
+    def old_gone(self, generation):
+        try:
+            boot, *values = generation.split(":")
+            if (str(uuid.UUID(boot)) != boot or len(values) != 4
+                    or any(not value.isascii() or not value.isdigit() for value in values)
+                    or any(not 0 <= int(value) <= 2**64 - 1 for value in values)
+                    or int(values[0]) <= 0 or int(values[1]) <= 0):
+                raise ValueError()
+            current_boot = self.boot()
+            if current_boot != boot:
+                gone = True
+            else:
+                pid, ticks = int(values[0]), int(values[1])
+                try:
+                    # Exec/binary replacement alone never proves a process has ended.
+                    gone = self.ticks(pid) != ticks
+                except FileNotFoundError:
+                    if (self.proc / str(pid)).exists():
+                        raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+                    gone = True
+            if self.boot() != current_boot:
+                raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+            return gone
+        except Exception as exc:
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE") from exc
+
+
+class FixedProcessRuntime:
+    """Process-only adapter; membership/disable capability is not implemented."""
+    def __init__(self, *, reader=None, runner=bounded_command, monotonic=time.monotonic):
+        self.reader = reader or LinuxProcessIdentity()
+        self.runner, self.monotonic = runner, monotonic
+
+    def _budget(self, deadline):
+        if not math.isfinite(deadline) or self.monotonic() >= deadline:
+            raise Unavailable("COMMAND_TIMEOUT")
+
+    def generation(self, *, deadline):
+        self._budget(deadline)
+        raw = self.runner(["/bin/systemctl", "show", "x-ui", "--property=MainPID", "--value"],
+                          deadline=deadline, limit=128)
+        parent = raw.decode("ascii").strip()
+        if not parent.isascii() or not parent.isdigit() or not 0 < int(parent) <= MAX_INT:
+            raise Unavailable("PROCESS_IDENTITY_UNAVAILABLE")
+        result = self.reader.discover(int(parent))
+        self._budget(deadline)
+        return result
+
+    def old_gone(self, old, *, deadline):
+        self._budget(deadline)
+        result = self.reader.old_gone(old)
+        self._budget(deadline)
+        return result
+
+    def restart(self, *, deadline):
+        self._budget(deadline)
+        self.runner(["/bin/systemctl", "restart", "x-ui"], deadline=deadline, limit=4096)
+        self._budget(deadline)
+        # Timeout/lost response never proves that the systemd job did not run.
+
+
+def strict_json(raw, *, limit):
+    try:
+        if type(raw) is not bytes or len(raw) > limit:
+            raise ValueError()
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_json_object,
+                           parse_constant=_json_constant)
+        if type(value) is not dict:
+            raise ValueError()
+        return value
+    except Exception as exc:
+        raise Unavailable("CONFIGURATION_UNAVAILABLE") from exc
+
+
+def validate_accounts(accounts):
+    if type(accounts) is not dict or not 1 <= len(accounts) <= 128:
+        raise Unavailable("INVALID_BINDINGS")
+    identities = set()
+    for account, roles in accounts.items():
+        identifier(account)
+        if type(roles) is not dict or set(roles) != {"primary", "reserve"}:
+            raise Unavailable("INVALID_BINDINGS")
+        ids, tags, remarks, emails, uuids = set(), set(), set(), set(), set()
+        for role in roles.values():
+            if (type(role) is not dict
+                    or set(role) != {"inbound_id", "remark", "tag", "email", "uuid"}
+                    or number(role["inbound_id"]) == 0):
+                raise Unavailable("INVALID_BINDINGS")
+            for key in ("remark", "tag", "email", "uuid"):
+                identifier(role[key])
+            if str(uuid.UUID(role["uuid"])) != role["uuid"]:
+                raise Unavailable("INVALID_BINDINGS")
+            ids.add(role["inbound_id"])
+            tags.add(role["tag"])
+            remarks.add(role["remark"])
+            emails.add(role["email"])
+            uuids.add(role["uuid"])
+            for identity in ((role["tag"], "email", role["email"]),
+                             (role["tag"], "uuid", role["uuid"])):
+                if identity in identities:
+                    raise Unavailable("INVALID_BINDINGS")
+                identities.add(identity)
+        if (len(ids) != 2 or len(tags) != 2 or len(remarks) != 2
+                or len(emails) != 1 or len(uuids) != 1):
+            raise Unavailable("INVALID_BINDINGS")
+
+
+def secure_root_json(path, *, limit=65536):
+    """Root-owned regular single-link file, mode 0600, protected ancestors."""
+    descriptor = None
+    try:
+        path = Path(path)
+        if (not path.is_absolute() or str(path) != os.path.normpath(str(path))
+                or not hasattr(os, "O_NOFOLLOW")):
+            raise ValueError()
+        for parent in path.parents:
+            metadata = parent.lstat()
+            if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != 0
+                    or stat.S_IMODE(metadata.st_mode) & 0o022):
+                raise ValueError()
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        metadata = os.fstat(descriptor)
+        if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0
+                or stat.S_IMODE(metadata.st_mode) != 0o600 or metadata.st_nlink != 1
+                or metadata.st_size > limit):
+            raise ValueError()
+        with os.fdopen(descriptor, "rb") as stream:
+            descriptor = None
+            raw = stream.read(limit + 1)
+            after = os.fstat(stream.fileno())
+        if (metadata.st_ino, metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns) != (
+                after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns):
+            raise ValueError()
+        return strict_json(raw, limit=limit)
+    except Exception as exc:
+        raise Unavailable("TRUSTED_CONFIGURATION_UNAVAILABLE") from exc
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+
+
+def load_broker_configuration(*, path=Path("/etc/family-quota/broker.json"),
+                              capability_path=Path("/etc/family-quota/capability.json")):
+    """Fixed default paths. Test injection only; no CLI/request path override."""
+    try:
+        value = secure_root_json(path)
+        if (set(value) != {"schema_version", "worker_uid", "portal_uid", "socket_gid",
+                          "api_server", "accounts"}
+                or type(value["schema_version"]) is not int or value["schema_version"] != 1
+                or number(value["worker_uid"]) == 0 or number(value["portal_uid"]) == 0
+                or value["worker_uid"] == value["portal_uid"]
+                or number(value["socket_gid"]) == 0):
+            raise ValueError()
+        host, port = value["api_server"].rsplit(":", 1)
+        if (not ipaddress.ip_address(host.strip("[]")).is_loopback
+                or not port.isascii() or not port.isdigit() or not 1 <= int(port) <= 65535):
+            raise ValueError()
+        validate_accounts(value["accounts"])
+        capability = secure_root_json(capability_path)
+        if (set(capability) != {"binary_sha256", "rmu_confirmed", "empty_users"}
+                or type(capability["binary_sha256"]) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", capability["binary_sha256"])
+                or capability["rmu_confirmed"] is not True
+                or capability["empty_users"] not in ("explicit", "omitted")):
+            raise ValueError()
+        return dict(value, capability=capability)
+    except Exception as exc:
+        raise Unavailable("TRUSTED_CONFIGURATION_UNAVAILABLE") from exc
+
+
+class NativeSnapshotReader:
+    """Pinned read-only connection; each snapshot owns a fresh short transaction."""
+    def __init__(self, *, accounts, db_path=Path("/etc/x-ui/x-ui.db"),
+                 monotonic=time.monotonic):
+        validate_accounts(accounts)
+        self.accounts = json.loads(json.dumps(accounts))
+        self.db_path, self.monotonic = Path(db_path), monotonic
+        self._lock = threading.Lock()
+        self._connection = None
+        self._identities = None
+        self._closed = False
+
+    def _identity(self, path):
+        metadata = path.lstat()
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+            raise ValueError()
+        return metadata.st_dev, metadata.st_ino
+
+    def close(self):
+        with self._lock:
+            self._closed = True
+            if self._connection is not None:
+                self._connection.close()
+                self._connection = None
+
+    def __call__(self, account, *, deadline):
+        acquired = False
+        try:
+            if account not in self.accounts or not math.isfinite(deadline):
+                raise ValueError()
+            remaining = deadline - self.monotonic()
+            if remaining <= 0:
+                raise ValueError()
+            acquired = self._lock.acquire(timeout=remaining)
+            if not acquired or self._closed:
+                raise ValueError()
+            identity = self._identity(self.db_path)
+            if self._identities is not None:
+                for suffix, expected in self._identities.items():
+                    if self._identity(Path(str(self.db_path) + suffix)) != expected:
+                        raise ValueError()
+            if self._connection is None:
+                descriptor = os.open(self.db_path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+                try:
+                    metadata = os.fstat(descriptor)
+                    if (metadata.st_dev, metadata.st_ino) != identity:
+                        raise ValueError()
+                    header = os.read(descriptor, 20)
+                finally:
+                    os.close(descriptor)
+                if header[:16] != b"SQLite format 3\x00":
+                    raise ValueError()
+                self._identities = {"": identity}
+                if header[18:20] == b"\x02\x02":
+                    # Do not ask SQLite to create missing native sidecars.
+                    for suffix in ("-wal", "-shm"):
+                        self._identities[suffix] = self._identity(Path(str(self.db_path) + suffix))
+                uri = self.db_path.absolute().as_uri() + "?mode=ro"
+                self._connection = sqlite3.connect(uri, uri=True,
+                    timeout=min(0.2, max(0.0, deadline-self.monotonic())),
+                    check_same_thread=False)
+                conn = self._connection
+                conn.row_factory = sqlite3.Row
+                conn.execute("PRAGMA query_only=ON")
+            conn = self._connection
+            remaining = deadline-self.monotonic()
+            if remaining <= 0:
+                raise ValueError()
+            conn.set_progress_handler(lambda: int(self.monotonic() >= deadline), 100)
+            conn.execute("PRAGMA busy_timeout=" + str(int(min(0.2, remaining)*1000)))
+            conn.execute("BEGIN")
+            try:
+                value = self._capture(conn, account)
+                wal = conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+            finally:
+                # Retain the connection/WAL locks, never the read transaction.
+                conn.rollback()
+            identities = {"": identity}
+            if wal:
+                for suffix in ("-wal", "-shm"):
+                    identities[suffix] = self._identity(Path(str(self.db_path) + suffix))
+            if self._identity(self.db_path) != identity:
+                raise ValueError()
+            if self._identities is not None and identities != self._identities:
+                raise ValueError()
+            self._identities = identities
+            if self.monotonic() >= deadline:
+                raise ValueError()
+            return value
+        except Exception as exc:
+            if acquired and self._connection is not None:
+                self._connection.close()
+                self._connection = None
+            if acquired:
+                self._closed = True  # Never silently reopen a replaced source.
+            raise Unavailable("NATIVE_MAPPING_UNAVAILABLE") from exc
+        finally:
+            if acquired:
+                self._lock.release()
+
+    def _capture(self, conn, account):
+        expected = self.accounts[account]
+        email = expected["primary"]["email"]
+        clients = conn.execute("SELECT * FROM clients WHERE email=? LIMIT 2", (email,)).fetchall()
+        traffic = conn.execute(
+            "SELECT * FROM client_traffics WHERE email=? LIMIT 2", (email,)).fetchall()
+        if len(clients) != 1 or len(traffic) != 1:
+            raise ValueError()
+        client, traffic = dict(clients[0]), dict(traffic[0])
+        ids = [row[0] for row in conn.execute(
+            "SELECT inbound_id FROM client_inbounds WHERE client_id=? LIMIT 3", (client["id"],))]
+        if len(ids) != 2 or set(ids) != {role["inbound_id"] for role in expected.values()}:
+            raise ValueError()
+        def pair(expiry, enabled):
+            if enabled not in (0, 1) or type(enabled) not in (bool, int):
+                raise ValueError()
+            return number(0 if expiry is None else expiry), bool(enabled)
+
+        policies = [pair(client["expiry_time"], client["enable"]),
+                    pair(traffic["expiry_time"], traffic["enable"])]
+        quota = client.get("total_gb")
+        quota = number(quota if quota is not None else traffic["total"] or 0)
+        native_uuid = client.get("uuid")
+        if native_uuid is not None and native_uuid != expected["primary"]["uuid"]:
+            raise ValueError()
+        fingerprint, roles = [], {}
+        for name, role in sorted(expected.items(), key=lambda item: item[1]["inbound_id"]):
+            rows = conn.execute(
+                "SELECT * FROM inbounds WHERE id=? LIMIT 2", (role["inbound_id"],)).fetchall()
+            if len(rows) != 1:
+                raise ValueError()
+            inbound = dict(rows[0])
+            if (inbound["remark"] != role["remark"] or inbound.get("tag") != role["tag"]
+                    or inbound.get("node_id") not in (None, 0)
+                    or inbound.get("protocol") != "vless"):
+                raise ValueError()
+            _, enabled = pair(0, inbound["enable"])
+            settings = strict_json(inbound["settings"].encode("utf-8"), limit=4 * 1024 * 1024)
+            if type(settings.get("clients")) is not list or len(settings["clients"]) > 10000:
+                raise ValueError()
+            matching = [value for value in settings["clients"]
+                        if type(value) is dict and value.get("email") == email]
+            if len(matching) != 1 or matching[0].get("id") != role["uuid"]:
+                raise ValueError()
+            policies.append(pair(matching[0].get("expiryTime") or 0,
+                                 matching[0].get("enable", True)))
+            matching[0].pop("enable", None)
+            matching[0].pop("expiryTime", None)
+            transport = {key: inbound[key] for key in (
+                "port", "listen", "protocol", "stream_settings", "tag", "sniffing", "node_id"
+            ) if key in inbound}
+            fingerprint.append([role["inbound_id"], role["remark"], enabled, settings, transport])
+            roles[name] = {key: role[key] for key in ("tag", "email", "uuid")}
+            roles[name]["inbound_enabled"] = enabled
+        if len(set(policies)) != 1:
+            raise ValueError()
+        digest = hashlib.sha256(json.dumps(
+            [client["id"], native_uuid, quota, traffic["total"], fingerprint], sort_keys=True,
+        ).encode()).hexdigest()
+        expiry, enable = policies[0]
+        return dict(policy=dict(fingerprint=digest, expiry=expiry, enable=enable), roles=roles)
+
+
+class XrayApi:
+    """Trusted local CLI configuration; never takes paths or identities from requests."""
+    def __init__(self, *, binary, server, runner=bounded_command, capability=None,
+                 monotonic=time.monotonic):
+        try:
+            host, port = server.rsplit(":", 1)
+            if (not ipaddress.ip_address(host.strip("[]")).is_loopback
+                    or not port.isascii() or not port.isdigit() or not 1 <= int(port) <= 65535
+                    or not Path(binary).is_absolute()):
+                raise ValueError()
+            self.binary, self.server = Path(binary), server
+            self.runner, self.monotonic = runner, monotonic
+            self.capability = dict(capability) if capability is not None else None
+            self.binary_stat = self._binary_signature()
+            if self.capability is not None:
+                if (set(self.capability) != {"binary_sha256", "rmu_confirmed", "empty_users"}
+                        or self.capability["rmu_confirmed"] is not True
+                        or self.capability["empty_users"] not in ("explicit", "omitted")):
+                    raise ValueError()
+                with self.binary.open("rb") as stream:
+                    actual = hashlib.file_digest(stream, "sha256").hexdigest()
+                if actual != self.capability["binary_sha256"]:
+                    raise ValueError()
+                if self._binary_signature() != self.binary_stat:
+                    raise ValueError()
+        except Exception as exc:
+            raise Unavailable("RUNTIME_CAPABILITY_NOT_CONFIGURED") from exc
+
+    def _binary_signature(self):
+        value = self.binary.stat()
+        return (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns, value.st_ctime_ns)
+
+    def _call(self, command, *, deadline, tag=None, email=None):
+        if command not in ("lsi", "inbounduser", "rmu"):
+            raise Unavailable("RPC_FORBIDDEN")
+        if (not math.isfinite(deadline) or self.monotonic() >= deadline
+                or self._binary_signature() != self.binary_stat):
+            raise Unavailable("RPC_UNAVAILABLE")
+        argv = [str(self.binary), "api", command, "--server=" + self.server,
+                "-t=" + str(max(1, math.ceil(deadline - self.monotonic())))]
+        if command == "lsi":
+            if tag is not None or email is not None:
+                raise Unavailable("RPC_FORBIDDEN")
+            argv.append("--isOnlyTags=true")
+        else:
+            argv.append("-tag=" + identifier(tag))
+            if command == "rmu":
+                if self.capability is None:
+                    raise Unavailable("RUNTIME_CAPABILITY_NOT_CONFIGURED")
+                argv.extend(["--", identifier(email)])
+            elif email is not None:
+                raise Unavailable("RPC_FORBIDDEN")
+        raw = self.runner(argv, deadline=deadline, limit=131072)
+        if self.monotonic() >= deadline or self._binary_signature() != self.binary_stat:
+            raise Unavailable("RPC_UNAVAILABLE")
+        if command == "rmu":
+            return None  # CLI exit status/output is never membership evidence.
+        try:
+            if type(raw) is not bytes or len(raw) > 131072:
+                raise ValueError()
+            data = json.loads(raw.decode("utf-8"), object_pairs_hook=_json_object,
+                              parse_constant=_json_constant)
+            if type(data) is not dict:
+                raise ValueError()
+            return data
+        except Exception as exc:
+            raise Unavailable("RPC_SCHEMA_UNAVAILABLE") from exc
+
+    def tags(self, *, deadline):
+        data = self._call("lsi", deadline=deadline)
+        if (set(data) != {"inbounds"} or type(data["inbounds"]) is not list
+                or len(data["inbounds"]) > 1024
+                or any(type(item) is not dict or set(item) != {"tag"}
+                       for item in data["inbounds"])):
+            raise Unavailable("RPC_SCHEMA_UNAVAILABLE")
+        tags = [identifier(item["tag"]) for item in data["inbounds"]]
+        if len(set(tags)) != len(tags):
+            raise Unavailable("RPC_SCHEMA_UNAVAILABLE")
+        return tags
+
+    def users(self, tag, *, deadline):
+        data = self._call("inbounduser", deadline=deadline, tag=tag)
+        if data == {} and self.capability and self.capability["empty_users"] == "omitted":
+            return []  # Requires explicit evidence for this exact binary.
+        if (set(data) != {"users"} or type(data["users"]) is not list
+                or len(data["users"]) > 10000):
+            raise Unavailable("RPC_SCHEMA_UNAVAILABLE")
+        users = []
+        for user in data["users"]:
+            if (type(user) is not dict or set(user) != {"email", "account"}
+                    or type(user["account"]) is not dict):
+                raise Unavailable("RPC_SCHEMA_UNAVAILABLE")
+            account = user["account"]
+            if (not {"_TypedMessage_", "id"} <= set(account)
+                    or not set(account) <= {"_TypedMessage_", "id", "flow"}
+                    or account["_TypedMessage_"] != "xray.proxy.vless.Account"
+                    or "flow" in account and type(account["flow"]) is not str):
+                raise Unavailable("RPC_SCHEMA_UNAVAILABLE")
+            value = identifier(account["id"])
+            if str(uuid.UUID(value)) != value:
+                raise Unavailable("RPC_SCHEMA_UNAVAILABLE")
+            users.append((identifier(user["email"]), value))
+        if len(set(users)) != len(users) or len({email for email, _ in users}) != len(users):
+            raise Unavailable("RPC_SCHEMA_UNAVAILABLE")
+        return users
+
+    def remove(self, tag, email, *, deadline):
+        self._call("rmu", deadline=deadline, tag=tag, email=email)
+
+
+class XrayRuntimeAdapter:
+    """Complete runtime interface with an injected trusted read-only native reader.
+
+    Binding allowlist and capability evidence belong to root-owned composition,
+    never the worker payload. No x-ui DB writes, enables or expiry changes here.
+    """
+    def __init__(self, *, process, api, snapshot_reader, bindings):
+        if api.capability is None:
+            raise Unavailable("RUNTIME_CAPABILITY_NOT_CONFIGURED")
+        self.process, self.api, self.snapshot_reader = process, api, snapshot_reader
+        self.bindings = json.loads(json.dumps(bindings))
+        if not self.bindings:
+            raise Unavailable("INVALID_BINDINGS")
+        identities = set()
+        for account, roles in self.bindings.items():
+            identifier(account)
+            if not roles or len({role["tag"] for role in roles.values()}) != len(roles):
+                raise Unavailable("INVALID_BINDINGS")
+            for name, binding in roles.items():
+                identifier(name)
+                if set(binding) != {"tag", "email", "uuid"}:
+                    raise Unavailable("INVALID_BINDINGS")
+                for value in binding.values():
+                    identifier(value)
+                if str(uuid.UUID(binding["uuid"])) != binding["uuid"]:
+                    raise Unavailable("INVALID_BINDINGS")
+                for identity in ((binding["tag"], "email", binding["email"]),
+                                 (binding["tag"], "uuid", binding["uuid"])):
+                    if identity in identities:
+                        raise Unavailable("INVALID_BINDINGS")
+                    identities.add(identity)
+
+    def _snapshot(self, account, deadline):
+        if account not in self.bindings:
+            raise Unavailable("ACCOUNT_FORBIDDEN")
+        value = self.snapshot_reader(account, deadline=deadline)
+        if (type(value) is not dict or set(value) != {"policy", "roles"}
+                or set(value["policy"]) != {"fingerprint", "expiry", "enable"}
+                or type(value["policy"]["enable"]) is not bool
+                or not re.fullmatch(r"[0-9a-f]{64}", value["policy"]["fingerprint"])
+                or set(value["roles"]) != set(self.bindings[account])):
+            raise Unavailable("NATIVE_MAPPING_UNAVAILABLE")
+        number(value["policy"]["expiry"])
+        for name, binding in self.bindings[account].items():
+            role = value["roles"][name]
+            if (type(role) is not dict or set(role) != set(binding) | {"inbound_enabled"}
+                    or any(role[key] != expected for key, expected in binding.items())
+                    or type(role["inbound_enabled"]) is not bool):
+                raise Unavailable("NATIVE_MAPPING_UNAVAILABLE")
+        return json.loads(json.dumps(value))
+
+    def generation(self, *, deadline):
+        return self.process.generation(deadline=deadline)
+
+    def old_gone(self, old, *, deadline):
+        return self.process.old_gone(old, deadline=deadline)
+
+    def restart(self, *, deadline):
+        return self.process.restart(deadline=deadline)
+
+    def policy(self, account, *, deadline):
+        return self._snapshot(account, deadline)["policy"]
+
+    def _memberships(self, snapshot, deadline):
+        tags = self.api.tags(deadline=deadline)
+        states = {}
+        for name, role in snapshot["roles"].items():
+            if role["tag"] not in tags:
+                if role["inbound_enabled"]:
+                    raise Unavailable("ACTIVE_TAG_UNAVAILABLE")
+                states[name] = "inactive"
+                continue
+            users = self.api.users(role["tag"], deadline=deadline)
+            matching = [(email, value) for email, value in users
+                        if email == role["email"] or value == role["uuid"]]
+            if matching and matching != [(role["email"], role["uuid"])]:
+                raise Unavailable("MEMBERSHIP_IDENTITY_CONFLICT")
+            states[name] = "present" if matching else "absent"
+        return states
+
+    def memberships(self, account, *, deadline):
+        generation = self.generation(deadline=deadline)
+        before = self._snapshot(account, deadline)
+        states = self._memberships(before, deadline)
+        if (self._snapshot(account, deadline) != before
+                or self.generation(deadline=deadline) != generation):
+            raise Unavailable("RUNTIME_DRIFT")
+        return states
+
+    def disable_new(self, account, *, deadline):
+        generation = self.generation(deadline=deadline)
+        before = self._snapshot(account, deadline)
+        states = self._memberships(before, deadline)  # Validate ALL roles before mutation.
+        if (self._snapshot(account, deadline) != before
+                or self.generation(deadline=deadline) != generation):
+            raise Unavailable("RUNTIME_DRIFT")
+        for name, state in states.items():
+            if state == "present":
+                if (self._snapshot(account, deadline) != before
+                        or self.generation(deadline=deadline) != generation):
+                    raise Unavailable("RUNTIME_DRIFT")
+                role = before["roles"][name]
+                self.api.remove(role["tag"], role["email"], deadline=deadline)
+        after = self._memberships(before, deadline)
+        if (self._snapshot(account, deadline) != before
+                or self.generation(deadline=deadline) != generation):
+            raise Unavailable("RUNTIME_DRIFT")
+        if any(state == "present" for state in after.values()):
+            raise Unavailable("DISABLE_NOT_VERIFIED")
+        return after
+
+
+FRAME_LIMIT = 16384
+IO_SECONDS = 2.0
+
+
+def _remaining(connection, deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise Unavailable("FRAME_TIMEOUT")
+    connection.settimeout(remaining)
+
+
+def _read_exact(connection, count, deadline):
+    chunks = bytearray()
+    while len(chunks) < count:
+        _remaining(connection, deadline)
+        part = connection.recv(count - len(chunks))
+        if not part:
+            raise Unavailable("INCOMPLETE_FRAME")
+        chunks.extend(part)
+    return bytes(chunks)
+
+
+def _json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise Unavailable("INVALID_FRAME")
+        result[key] = value
+    return result
+
+
+def _json_constant(value):
+    raise Unavailable("INVALID_FRAME")
+
+
+def read_frame(connection, *, deadline):
+    length = struct.unpack("!I", _read_exact(connection, 4, deadline))[0]
+    if not 1 <= length <= FRAME_LIMIT:
+        raise Unavailable("FRAME_TOO_LARGE")
+    payload = _read_exact(connection, length, deadline)
+    try:
+        result = json.loads(payload.decode("utf-8"), object_pairs_hook=_json_object,
+                            parse_constant=_json_constant)
+        if type(result) is not dict:
+            raise Unavailable("INVALID_FRAME")
+        return result
+    except (ValueError, RecursionError) as exc:
+        raise Unavailable("INVALID_FRAME") from exc
+
+
+def write_frame(connection, value, *, deadline):
+    payload = json.dumps(value, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    if not 1 <= len(payload) <= FRAME_LIMIT:
+        raise Unavailable("FRAME_TOO_LARGE")
+    _remaining(connection, deadline)
+    connection.sendall(struct.pack("!I", len(payload)) + payload)
+
+
+def validate_listener(listener, *, path, group_id):
+    """Trusted composition supplies the fixed socket path and shared group."""
+    if (not hasattr(socket, "SO_PEERCRED") or listener.family != socket.AF_UNIX
+            or listener.getsockopt(socket.SOL_SOCKET, socket.SO_TYPE) != socket.SOCK_STREAM
+            or not listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+            or listener.getsockname() != str(path)):
+        raise Unavailable("INVALID_LISTENER")
+    path = Path(path)
+    if not path.is_absolute() or str(path) != os.path.normpath(str(path)):
+        raise Unavailable("INVALID_LISTENER")
+    metadata = path.lstat()
+    if (not stat.S_ISSOCK(metadata.st_mode) or metadata.st_uid != 0
+            or metadata.st_gid != number(group_id) or stat.S_IMODE(metadata.st_mode) != 0o660):
+        raise Unavailable("SOCKET_ACL_UNAVAILABLE")
+    for parent in path.parents:
+        metadata = parent.lstat()
+        if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != 0
+                or stat.S_IMODE(metadata.st_mode) & 0o022):
+            raise Unavailable("SOCKET_DIRECTORY_UNAVAILABLE")
+
+
+def activated_listener(*, path, group_id):
+    """Adopt exactly systemd FD 3; never bind, unlink or chmod a fallback socket."""
+    if (os.environ.get("LISTEN_PID") != str(os.getpid())
+            or os.environ.get("LISTEN_FDS") != "1"):
+        raise Unavailable("SOCKET_ACTIVATION_REQUIRED")
+    if not hasattr(os, "geteuid") or os.geteuid() != 0:
+        raise Unavailable("ROOT_REQUIRED")
+    listener = socket.socket(fileno=3)
+    try:
+        validate_listener(listener, path=path, group_id=group_id)
+        listener.set_inheritable(False)
+        return listener
+    except Exception:
+        listener.close()
+        raise
+
+
+class UnixTransport:
+    """One request per connection, authenticated before decoding its payload.
+
+    Fence scheduling belongs to an independent supervisor thread. Runtime callbacks
+    still require bounded implementations; socket deadlines cannot interrupt them.
+    """
+    def __init__(self, endpoint):
+        self.endpoint = endpoint
+
+    def serve_connection(self, connection):
+        with connection:
+            try:
+                uid = peer_uid(connection)
+                if uid not in (self.endpoint.worker_uid, self.endpoint.portal_uid):
+                    raise Unavailable("PEER_FORBIDDEN")
+                request = read_frame(connection, deadline=time.monotonic() + IO_SECONDS)
+                response = self.endpoint.handle(request, peer_uid=uid)
+            except Unavailable as exc:
+                response = {"schema_version": 1, "status": "unavailable",
+                            "error": {"code": exc.code}}
+            except (TimeoutError, socket.timeout):
+                response = {"schema_version": 1, "status": "unavailable",
+                            "error": {"code": "FRAME_TIMEOUT"}}
+            except Exception:
+                response = {"schema_version": 1, "status": "unavailable",
+                            "error": {"code": "TRANSPORT_UNAVAILABLE"}}
+            try:
+                write_frame(connection, response, deadline=time.monotonic() + IO_SECONDS)
+            except Exception:
+                pass  # A lost response never retries an endpoint operation.
+
+    def serve(self, listener, stop, *, path, group_id):
+        validate_listener(listener, path=path, group_id=group_id)
+        listener.settimeout(0.1)
+        while not stop.is_set():
+            try:
+                connection, _ = listener.accept()
+            except socket.timeout:
+                continue
+            self.serve_connection(connection)
+
+
+class BrokerSupervisor:
+    """Explicit lifecycle; slow socket input never runs on the fence thread."""
+    def __init__(self, *, broker, endpoint, socket_path, group_id, release=lambda: None):
+        if endpoint.broker is not broker:
+            raise Unavailable("SUPERVISOR_COMPOSITION_INVALID")
+        self.broker, self.transport = broker, UnixTransport(endpoint)
+        self.socket_path, self.group_id, self.release = Path(socket_path), group_id, release
+        self.last_fence = None
+        self._started = False
+
+    def run(self, listener, stop):
+        if self._started:
+            raise Unavailable("SUPERVISOR_ALREADY_STARTED")
+        self._started = True
+        thread = None
+        failed = threading.Event()
+
+        def tick():
+            self.last_fence = self.broker.fence_tick()
+            if any(value == "unavailable" for value in self.last_fence.values()):
+                raise Unavailable("FENCE_ENFORCEMENT_UNAVAILABLE")
+
+        def fences():
+            try:
+                while not stop.wait(0.1):
+                    tick()
+            except Exception:
+                failed.set()
+                stop.set()
+
+        try:
+            validate_listener(listener, path=self.socket_path, group_id=self.group_id)
+            if stop.is_set():
+                return
+            tick()  # Startup reconciliation precedes accepting any request.
+            thread = threading.Thread(target=fences, name="quota-broker-fence", daemon=True)
+            thread.start()
+            self.transport.serve(listener, stop, path=self.socket_path, group_id=self.group_id)
+            if failed.is_set():
+                raise Unavailable("FENCE_ENFORCEMENT_UNAVAILABLE")
+        except Exception:
+            raise Unavailable("SUPERVISOR_UNAVAILABLE") from None
+        finally:
+            stop.set()
+            listener.close()
+            if thread is not None:
+                # A compliant in-flight cycle may consume its full shared budget.
+                thread.join(timeout=FENCE_CYCLE_SECONDS + 1)
+            # Never release single-instance ownership while a runtime callback lives.
+            if thread is not None and thread.is_alive():
+                raise Unavailable("SUPERVISOR_SHUTDOWN_UNAVAILABLE")
+            self.release()
+
+
+def acquire_journal(journal_path):
+    """Hold root-owned process lock for service lifetime; never unlink old state."""
+    import fcntl  # Linux-only composition; standalone tests also import on Windows.
+    path = Path(journal_path)
+    descriptor = None
+    try:
+        if not path.is_absolute() or str(path) != os.path.normpath(str(path)):
+            raise ValueError()
+        for parent in path.parents:
+            metadata = parent.lstat()
+            if (not stat.S_ISDIR(metadata.st_mode) or metadata.st_uid != 0
+                    or stat.S_IMODE(metadata.st_mode) & 0o022):
+                raise ValueError()
+        if stat.S_IMODE(path.parent.lstat().st_mode) != 0o700:
+            raise ValueError()
+        descriptor = os.open(path.parent / "broker.lock",
+                             os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        metadata = os.fstat(descriptor)
+        if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0
+                or metadata.st_nlink != 1 or stat.S_IMODE(metadata.st_mode) != 0o600):
+            raise ValueError()
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            journal = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        except FileExistsError:
+            journal = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            metadata = os.fstat(journal)
+            if (not stat.S_ISREG(metadata.st_mode) or metadata.st_uid != 0
+                    or metadata.st_nlink != 1 or stat.S_IMODE(metadata.st_mode) != 0o600):
+                raise ValueError()
+        finally:
+            os.close(journal)
+        return os.fdopen(descriptor, "rb", closefd=True)
+    except Exception:
+        if descriptor is not None:
+            os.close(descriptor)
+        raise Unavailable("JOURNAL_OWNERSHIP_UNAVAILABLE") from None
+
+
+def compose_supervisor(*, ledger_path, journal_path, socket_path, accepted_binary_sha256=None):
+    """Trusted entrypoint supplies approved manifest paths, never request/CLI paths.
+
+    This factory is not called by main until deployment/capability acceptance.
+    """
+    guard = native = None
+    try:
+        if not hasattr(os, "geteuid") or os.geteuid() != 0:
+            raise Unavailable("ROOT_REQUIRED")
+        if any(not Path(path).is_absolute() for path in (ledger_path, journal_path, socket_path)):
+            raise Unavailable("SUPERVISOR_COMPOSITION_INVALID")
+        config = load_broker_configuration()
+        if (accepted_binary_sha256 is not None
+                and config["capability"]["binary_sha256"] != accepted_binary_sha256):
+            raise Unavailable("DEPLOYMENT_NOT_ACCEPTED")
+        native = NativeSnapshotReader(accounts=config["accounts"])
+        api = XrayApi(binary=Path("/usr/local/x-ui/bin/xray-linux-amd64"),
+                      server=config["api_server"], capability=config["capability"])
+        bindings = {account: {name: {key: role[key] for key in ("tag", "email", "uuid")}
+                             for name, role in roles.items()}
+                    for account, roles in config["accounts"].items()}
+        runtime = XrayRuntimeAdapter(process=FixedProcessRuntime(), api=api,
+                                     snapshot_reader=native, bindings=bindings)
+        guard = acquire_journal(journal_path)
+        broker = Broker(journal_path=journal_path,
+                        source=LedgerSource(ledger_path, set(config["accounts"])),
+                        runtime=runtime, accounts={account: tuple(roles)
+                                                  for account, roles in bindings.items()},
+                        clock=lambda: time.time_ns() // 1_000_000)
+        endpoint = Endpoint(broker, worker_uid=config["worker_uid"],
+                            portal_uid=config["portal_uid"])
+        def release():
+            native.close()
+            guard.close()
+        return BrokerSupervisor(broker=broker, endpoint=endpoint, socket_path=socket_path,
+                                group_id=config["socket_gid"], release=release)
+    except Exception:
+        if native is not None:
+            native.close()
+        if guard is not None:
+            guard.close()
+        raise Unavailable("SUPERVISOR_COMPOSITION_UNAVAILABLE") from None
+
+
+SOCKET_PATH = Path("/run/family-quota/broker.sock")
+JOURNAL_PATH = Path("/var/lib/family-quota-broker/broker.db")
+
+
+def deployment_manifest():
+    """Operator attestation AFTER isolated acceptance; never generated automatically."""
+    try:
+        value = secure_root_json(Path("/etc/family-quota/deployment.json"))
+        if (set(value) != {"schema_version", "ledger_path", "binary_sha256", "runtime_accepted"}
+                or type(value["schema_version"]) is not int or value["schema_version"] != 1
+                or value["runtime_accepted"] is not True
+                or type(value["ledger_path"]) is not str
+                or not Path(value["ledger_path"]).is_absolute()
+                or value["ledger_path"] != os.path.normpath(value["ledger_path"])
+                or type(value["binary_sha256"]) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", value["binary_sha256"])):
+            raise ValueError()
+        return value
+    except Exception:
+        raise Unavailable("DEPLOYMENT_NOT_ACCEPTED") from None
+
+
+def main(argv=None):
+    listener, service = None, None
+    running = False
+    handlers = {}
+    try:
+        arguments = sys.argv[1:] if argv is None else argv
+        if arguments != ["--serve"]:
+            raise Unavailable("RUNTIME_CAPABILITY_NOT_CONFIGURED")
+        if (not hasattr(os, "geteuid") or os.geteuid() != 0
+                or os.environ.get("LISTEN_PID") != str(os.getpid())
+                or os.environ.get("LISTEN_FDS") != "1"):
+            raise Unavailable("SOCKET_ACTIVATION_REQUIRED")
+        manifest = deployment_manifest()
+        config = load_broker_configuration()
+        if manifest["binary_sha256"] != config["capability"]["binary_sha256"]:
+            raise Unavailable("DEPLOYMENT_NOT_ACCEPTED")
+        listener = activated_listener(path=SOCKET_PATH, group_id=config["socket_gid"])
+        service = compose_supervisor(ledger_path=Path(manifest["ledger_path"]),
+                                     journal_path=JOURNAL_PATH, socket_path=SOCKET_PATH,
+                                     accepted_binary_sha256=manifest["binary_sha256"])
+        stop = threading.Event()
+        for name in (signal.SIGTERM, signal.SIGINT):
+            handlers[name] = signal.signal(name, lambda signum, frame: stop.set())
+        running = True
+        service.run(listener, stop)
+        return 0
+    except Exception:
+        # No raw config/CLI exceptions, paths or private bindings in service output.
+        print(json.dumps(dict(schema_version=1, status="unavailable",
+                              error={"code": "BROKER_STARTUP_UNAVAILABLE"})))
+        return 1
+    finally:
+        for name, handler in handlers.items():
+            signal.signal(name, handler)
+        if listener is not None:
+            listener.close()
+        if service is not None and not running:
+            service.release()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

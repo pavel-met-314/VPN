@@ -1,0 +1,177 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "checks": {
+    "actual_native_commit_crossed_fence_snapshot_pair": true,
+    "actual_runtime_membership_policy_proof": true,
+    "actual_worker_credentials_and_fd3": true,
+    "both_existing_streams_survive": true,
+    "both_new_vless_connections_denied": true,
+    "bound_session_fd3_durable_accept": true,
+    "broker_clean_stop": true,
+    "broker_survives_controlled_native_commit": true,
+    "cold_start_fences_actual_memberships": true,
+    "cold_start_has_no_restored_lease": true,
+    "completed_replay_after_clean_restart": true,
+    "composed_collector_commits_real_counters": true,
+    "crash_keeps_inbox_and_applied_journal": true,
+    "echo_thread_reaped": true,
+    "manager_fd3_root_broker": true,
+    "manager_removes_worker_socket": true,
+    "native_commit_before_crash": true,
+    "new_vless_connections_denied": true,
+    "new_worker_pid_same_socket_and_ledger": true,
+    "no_receipt_before_runtime_confirmation": true,
+    "one_extension_preserves_disabled_policy": true,
+    "one_financial_receipt": true,
+    "portal_session_reads_actual_wal": true,
+    "real_worker_request_and_root_peer": true,
+    "recovery_completes_same_command": true,
+    "session_fixture_tree_removed": true,
+    "session_sigterm_closes_and_restores_handler": true,
+    "temporary_runtime_tree_removed": true,
+    "temporary_state_removed": true,
+    "test_units_stopped": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "diagnostic_exceptions": [
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 459.135182,
+      "pid": 480,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 459.136435,
+      "pid": 480,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 459.136582,
+      "pid": 480,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "RUNTIME_DRIFT",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1394,
+      "monotonic": 459.821693,
+      "native_expiry_delta_ms": 2592000000,
+      "native_policy_fields_changed": [
+        "expiry"
+      ],
+      "native_roles_changed": false,
+      "pid": 480,
+      "thread": "fence"
+    },
+    {
+      "code": "RUNTIME_DRIFT",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 652,
+      "monotonic": 459.82187,
+      "pid": 480,
+      "thread": "fence"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 460.727069,
+      "pid": 480,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 460.727758,
+      "pid": 480,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 460.727838,
+      "pid": 480,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 462.267192,
+      "pid": 480,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 462.267399,
+      "pid": 480,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 462.267466,
+      "pid": 480,
+      "thread": "request_or_startup"
+    }
+  ],
+  "recovery": {
+    "controlled_actual_commit": true,
+    "crash_stage": "native_committed_awaiting_runtime",
+    "deployment_session": true,
+    "existing_sessions_terminated": false,
+    "financial_action": "extend_disabled_30_days",
+    "full_worker_composition": true,
+    "native_wal_fixture_keepalive": true,
+    "proof_retry_deadline_renewed": false,
+    "publication_required": false,
+    "runtime_enable_implemented": false,
+    "runtime_proof": "actual_pinned_API_and_native_snapshot"
+  },
+  "rendezvous": {
+    "callers": [
+      "__call__",
+      "_snapshot",
+      "disable_new",
+      "_fence_account"
+    ],
+    "commit_seen": true
+  },
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "bounded_fence_recovery_actual_native_commit_local_fixture",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13ay-broker-drift-recovery-lab.py": "6169fabc26493f2063ba8d9471cf9bd262da800236ccde1100485495de6b2973",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "6087a60fa37376f1417b1a52ef6e59f25f7c47955bfda43d63c2b0c479bf6077",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "local_xray_sandbox_checks_passed"
+}

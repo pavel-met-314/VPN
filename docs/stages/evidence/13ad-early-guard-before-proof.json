@@ -1,0 +1,180 @@
+{
+  "account_count": 10,
+  "archive_sha256": "136e822e99e616692550723e8b607cd8858c62a390aea5704938bc27930904ba",
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "broker_source_sha256": "a3ba75cee4ce4a853ff4f3aa5d0abb2a7e4ed4332996416851cad5d3228ef922",
+  "checks": {
+    "both_new_connections_denied": true,
+    "both_old_streams_closed": true,
+    "broker_termination_proof": true,
+    "cold_fence_all_users_absent": true,
+    "cold_fence_reapplied_after_reload": true,
+    "fence_denies_both_new_connections": true,
+    "generation_changed": true,
+    "lease_supervisor_functional": false,
+    "old_identity_gone": true,
+    "primary_new_connection_denied": true,
+    "session_survives_membership_removal": true
+  },
+  "cold_fence_seconds": 3.249,
+  "empty_users_form": "omitted",
+  "lab_source_sha256": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+  "lease_helper_sha256": "075b71c1c209a66b16ade3b3d641adc2731b563d8982681f60271824feb6a1c0",
+  "lease_supervisor": {
+    "all_denied_by_15_seconds": true,
+    "checks": {
+      "all_finite_roles_denied": true,
+      "all_logical_fences_active": true,
+      "all_runtime_memberships_absent": true,
+      "clean_shutdown": false,
+      "existing_streams_survive_stale": true,
+      "finite_was_allowed_before_expiry": true,
+      "incomplete_frame_timed_out": true,
+      "no_restart": true,
+      "real_peer_requests_completed": true,
+      "replay_did_not_extend_leases": true,
+      "supervisor_alive_at_denial": true,
+      "unlimited_stays_allowed": true
+    },
+    "client_counters": {
+      "ok": 337,
+      "replayed": 122,
+      "slow_frames": 1,
+      "transport_errors": 27,
+      "unavailable": 93
+    },
+    "denial_intervals": [
+      {
+        "first_denial_age_seconds": 9.354,
+        "fixture_index": 0,
+        "last_success_age_seconds": 9.272,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 9.431,
+        "fixture_index": 0,
+        "last_success_age_seconds": 9.355,
+        "role": "reserve"
+      },
+      {
+        "first_denial_age_seconds": 9.802,
+        "fixture_index": 1,
+        "last_success_age_seconds": 9.725,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 9.803,
+        "fixture_index": 1,
+        "last_success_age_seconds": 9.728,
+        "role": "reserve"
+      },
+      {
+        "first_denial_age_seconds": 10.075,
+        "fixture_index": 2,
+        "last_success_age_seconds": 10.009,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 10.075,
+        "fixture_index": 2,
+        "last_success_age_seconds": 10.011,
+        "role": "reserve"
+      },
+      {
+        "first_denial_age_seconds": 10.338,
+        "fixture_index": 3,
+        "last_success_age_seconds": 10.276,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 10.339,
+        "fixture_index": 3,
+        "last_success_age_seconds": 10.277,
+        "role": "reserve"
+      },
+      {
+        "first_denial_age_seconds": 10.676,
+        "fixture_index": 4,
+        "last_success_age_seconds": 10.608,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 10.677,
+        "fixture_index": 4,
+        "last_success_age_seconds": 10.609,
+        "role": "reserve"
+      },
+      {
+        "first_denial_age_seconds": 11.001,
+        "fixture_index": 5,
+        "last_success_age_seconds": 10.94,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 11.003,
+        "fixture_index": 5,
+        "last_success_age_seconds": 10.941,
+        "role": "reserve"
+      },
+      {
+        "first_denial_age_seconds": 11.419,
+        "fixture_index": 6,
+        "last_success_age_seconds": 11.36,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 11.421,
+        "fixture_index": 6,
+        "last_success_age_seconds": 11.362,
+        "role": "reserve"
+      },
+      {
+        "first_denial_age_seconds": 11.711,
+        "fixture_index": 7,
+        "last_success_age_seconds": 11.657,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 11.712,
+        "fixture_index": 7,
+        "last_success_age_seconds": 11.658,
+        "role": "reserve"
+      },
+      {
+        "first_denial_age_seconds": 12.036,
+        "fixture_index": 8,
+        "last_success_age_seconds": 11.983,
+        "role": "primary"
+      },
+      {
+        "first_denial_age_seconds": 12.037,
+        "fixture_index": 8,
+        "last_success_age_seconds": 11.984,
+        "role": "reserve"
+      }
+    ],
+    "final_tick_status_counts": {
+      "fenced": 8,
+      "fresh": 0,
+      "unavailable": 1,
+      "unlimited": 1
+    },
+    "finite_accounts": 9,
+    "first_denial_age_seconds": 9.354,
+    "functional_checks_passed": false,
+    "guard_seconds": 6.0,
+    "last_denial_after_threshold_seconds": -2.963,
+    "last_denial_age_seconds": 12.037,
+    "scope": "unprivileged_real_xray_supervisor_synthetic_ledger_native",
+    "stale_threshold_seconds": 15,
+    "supervisor_errors": [
+      "Unavailable"
+    ],
+    "unlimited_accounts": 1
+  },
+  "release": "26.6.1",
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "isolated_local_unprivileged",
+  "status": "failed"
+}

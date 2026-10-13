@@ -1,0 +1,66 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "checks": {
+    "actual_nonroot_collector_ready": true,
+    "actual_removal_before_strict_15_seconds": true,
+    "both_existing_streams_survive": true,
+    "both_memberships_present_before_guard": true,
+    "both_new_connections_work_before_loss": true,
+    "both_new_vless_connections_denied": true,
+    "broker_clean_stop": true,
+    "broker_completed_runtime_proof_before_cleanup": true,
+    "cold_start_fences_actual_memberships": true,
+    "cold_start_has_no_restored_lease": true,
+    "collector_sigkill_reaped": true,
+    "echo_thread_reaped": true,
+    "fixture_api_add_succeeded": true,
+    "lost_collector_valid_at_unchanged": true,
+    "manager_fd3_root_broker": true,
+    "new_connections_denied_before_strict_15_seconds": true,
+    "no_enforcement_or_supervisor_failure_before_stop": true,
+    "real_observation_published_and_reconciled": true,
+    "real_worker_request_and_root_peer": true,
+    "temporary_runtime_tree_removed": true,
+    "temporary_state_removed": true,
+    "test_units_stopped": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "recovery": {
+    "broker_errors": [],
+    "competing": false,
+    "contention": null,
+    "diagnostics_before_stop": [
+      {
+        "kind": "verified_fence",
+        "monotonic": 215.735182967,
+        "observation_age_ms": null,
+        "reason": "observation_unverified"
+      },
+      {
+        "kind": "verified_fence",
+        "monotonic": 225.223636718,
+        "observation_age_ms": 9151,
+        "reason": "lease_expiring"
+      }
+    ],
+    "existing_sessions_terminated": false,
+    "observation_age_at_actual_removal_ms": 9195,
+    "observation_age_at_collector_loss_ms": 127,
+    "observation_age_at_connection_denial_ms": 9196,
+    "runtime_enable_implemented": false,
+    "timing_origin": "durable_complete_observation_valid_at"
+  },
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "real_membership_repeatability_and_expected_shutdown_cancellation",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13bc-membership-repeatability-lab.py": "566a22548877035ec3b54be34eacd3eabd58e8f025632e1f63d2b5ef992eb44e",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "6087a60fa37376f1417b1a52ef6e59f25f7c47955bfda43d63c2b0c479bf6077",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "local_xray_sandbox_checks_passed"
+}

@@ -1,0 +1,22 @@
+{
+  "checks": {
+    "manager_activated_socket_accepts_command": true,
+    "actual_scheduler_completes_financial_command": true,
+    "command_completed_before_stop": true,
+    "manager_fd3_metadata": true,
+    "one_financial_receipt": true,
+    "runtime_returned_cleanly": true,
+    "signal_handler_restored": true,
+    "socket_inode_preserved_on_service_stop": true,
+    "worker_uid": true,
+    "service_stop_keeps_manager_socket_inode": true,
+    "socket_unit_stop_removes_only_lab_socket": true,
+    "temporary_tree_cleaned": true
+  },
+  "first_submit_status": "unavailable",
+  "first_submit_code": "WORKER_BUSY",
+  "synthetic_broker_and_runtime": true,
+  "production_units_changed": false,
+  "worker_uid": 1000,
+  "manager": "local_systemd"
+}

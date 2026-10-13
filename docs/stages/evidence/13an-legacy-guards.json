@@ -1,0 +1,36 @@
+{
+  "stage": "13an",
+  "date": "2026-10-12",
+  "scope": "explicit_cooperative_legacy_guards_and_matched_admin_factory",
+  "sha256": {
+    "portal/app/quota_composition.py": "22179623f16904c8c0dead20e5fb71af19464b65b0d814c21d075b53a99122fd",
+    "portal/tests/test_quota_legacy_guards.py": "dd9952014d290a157f6f2e3cd3c6bd2d48070b70e7447ccc95044a21ecf10054",
+    "portal/tests/test_quota_worker_admin_bridge.py": "e22b5d522aa828d017f5fd395c5585996cfb70c05650a97ebf9241b3a3dd956d"
+  },
+  "windows_initial_guards": {
+    "run": 12,
+    "skipped": 0,
+    "ok": true
+  },
+  "windows_general": {
+    "run": 304,
+    "skipped": 14,
+    "ok": true,
+    "scope": "quota+connections+admin"
+  },
+  "linux_related": {
+    "run": 58,
+    "skipped": 0,
+    "ok": true
+  },
+  "managed_mutation_reject_before_db_open": true,
+  "global_restart_reject_before_commit": true,
+  "original_worker_writer_unchanged": true,
+  "os_security_boundary": false,
+  "production_caller_constructors_switched": false,
+  "config_enable_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "http_and_wire_contract_modified": false,
+  "web_read_integration_excluded": "known missing itsdangerous"
+}

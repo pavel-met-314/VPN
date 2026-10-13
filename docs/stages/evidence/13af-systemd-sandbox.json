@@ -1,0 +1,36 @@
+{
+  "checks": {
+    "activated_probe_completed": true,
+    "cross_uid_proc_identity": true,
+    "dbus_systemctl_show_own_unit": true,
+    "exact_bounding_capabilities": true,
+    "exact_effective_capabilities": true,
+    "loopback_tcp_allowed": true,
+    "manager_fd3_activation": true,
+    "manager_state_directory_0700_root": true,
+    "native_connection_read_only": true,
+    "native_live_wal_exists": true,
+    "native_wal_snapshot_under_sandbox": true,
+    "no_new_privileges": true,
+    "nonloopback_control_outside_sandbox": true,
+    "nonloopback_local_tcp_denied": true,
+    "protected_home_read_denied": true,
+    "protected_system_write_denied": true,
+    "root_diagnostic_peer": true,
+    "state_directory_writable": true,
+    "temporary_state_and_home_removed": true,
+    "test_units_stopped": true,
+    "writer_and_cross_uid_child_reaped": true
+  },
+  "launch_exit_code": 0,
+  "nonloopback_connect_errno": 11,
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "local_transient_systemd_sandbox_synthetic_native",
+  "source_sha256": {
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "local_sandbox_checks_passed"
+}

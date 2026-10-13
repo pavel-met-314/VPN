@@ -1,0 +1,25 @@
+{
+  "account_count": 10,
+  "archive_sha256": "136e822e99e616692550723e8b607cd8858c62a390aea5704938bc27930904ba",
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "broker_source_sha256": "3c54b372334cdd6f813b45d93c96c4250084d90187c25ace2d1d2d20d6a5116c",
+  "checks": {
+    "both_new_connections_denied": true,
+    "both_old_streams_closed": true,
+    "broker_termination_proof": true,
+    "cold_fence_all_users_absent": true,
+    "cold_fence_reapplied_after_reload": true,
+    "fence_denies_both_new_connections": true,
+    "generation_changed": true,
+    "old_identity_gone": true,
+    "primary_new_connection_denied": true,
+    "session_survives_membership_removal": true
+  },
+  "cold_fence_seconds": 2.135,
+  "empty_users_form": "omitted",
+  "release": "26.6.1",
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "isolated_local_unprivileged",
+  "status": "passed"
+}

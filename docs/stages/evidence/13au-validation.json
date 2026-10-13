@@ -1,0 +1,32 @@
+{
+  "stage": "13au",
+  "date": "2026-10-12",
+  "sha256": {
+    "scripts/13ag-broker-xray-sandbox-lab.py": "31c38e16b644f12fed0bc8175aef1ce852a8aae3b7b41fc377f111aee11b0a58",
+    "scripts/13au-worker-broker-xray-lab.py": "bb12374cd44f8530a064a78c3537c8c59d362f3bf54a175113e65c239fc4c313",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f"
+  },
+  "windows_related": {
+    "run": 37,
+    "ok": true,
+    "skipped": 3
+  },
+  "linux_related": {
+    "run": 37,
+    "ok": true,
+    "skipped": 0
+  },
+  "ast_ok": true,
+  "actual_lab_checks": 22,
+  "actual_lab_evidence": "13au-worker-broker-xray.json",
+  "observation_age_at_fence_ms": 9200,
+  "lab_unit_inventory_after_cleanup": "empty",
+  "full_worker_composition": false,
+  "timed_removal_of_present_users_verified": false,
+  "existing_sessions_terminated": false,
+  "runtime_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "lease_seconds": 15,
+  "early_guard_seconds": 6
+}

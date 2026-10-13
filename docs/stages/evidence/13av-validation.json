@@ -1,0 +1,47 @@
+{
+  "stage": "13av",
+  "date": "2026-10-13",
+  "sha256": {
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13au-worker-broker-xray-lab.py": "153b28eb64d9d1ed14edf64c46cf7f215119b4b7e0ff1752a2e905b89004bc64",
+    "scripts/13av-bound-worker-xray-lab.py": "4598d897b44e024dc6265e7723b774065e011784e01dca0c0e346758c12a51bc",
+    "scripts/13at-session-systemd-lab.py": "fcbfd0101253bf6ecad8668302819a9b1b57b7b30de88c1112fe3da7febb062e",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+    "portal/app/quota_composition.py": "d142a04bc012d2a018ec64f2f9f03990a78f2131b74dc4458c1c0de5c08dbeb7",
+    "portal/app/quota_runtime.py": "7da5145bb5fc0b26fb6200e65cf0fcc49f0941aa6ab565266e71789bbed1a512",
+    "portal/app/quota_runtime_adapters.py": "b8aaaf063d4196461764509ce696e4bf6e501ff5b5fa8759b6cf9d1ee5a32465"
+  },
+  "windows_related": {
+    "ok": true,
+    "skipped": 31,
+    "run": 66,
+    "executed": 35
+  },
+  "linux_related": {
+    "ok": true,
+    "skipped": 0,
+    "run": 66
+  },
+  "ast_ok": true,
+  "bound_lab_checks": 30,
+  "bound_lab_evidence": "13av-bound-worker-xray.json",
+  "collector_regression_checks": 22,
+  "collector_regression_evidence": "13av-collector-regression.json",
+  "regression_observation_age_at_fence_ms": 9138,
+  "lab_unit_inventory_after_cleanup": "empty",
+  "full_worker_composition": true,
+  "deployment_session": true,
+  "runtime_proof": "actual_native_generation_pinned_API",
+  "production_portal_parser_omitted_empty_users_supported": false,
+  "financial_action": "extend_disabled_30_days",
+  "crash_stage": "native_committed_awaiting_runtime",
+  "one_receipt_one_extension": true,
+  "runtime_enable_implemented": false,
+  "existing_sessions_terminated": false,
+  "runtime_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "proposal_apply_check_ok": true,
+  "lease_seconds": 15,
+  "early_guard_seconds": 6
+}

@@ -1,0 +1,44 @@
+{
+  "stage": "13aw",
+  "date": "2026-10-13",
+  "sha256": {
+    "scripts/13av-bound-worker-xray-lab.py": "145d52ca87274c165e54620ccd1245a57ac235d6558ec5742e36fe1a28be8dc6",
+    "scripts/13aw-broker-outage-command-lab.py": "394f6cbceddc62cc0fa41f27a55c05dfed4066d6c4e51bc2eacfa4a22311fdf8",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13au-worker-broker-xray-lab.py": "153b28eb64d9d1ed14edf64c46cf7f215119b4b7e0ff1752a2e905b89004bc64",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f"
+  },
+  "windows_related": {
+    "ok": true,
+    "seconds": 940.684,
+    "run": 60,
+    "executed": 57,
+    "skipped": 3
+  },
+  "linux_related": {
+    "ok": true,
+    "seconds": 7.058,
+    "run": 60,
+    "skipped": 0
+  },
+  "ast_ok": true,
+  "outage_lab_checks": 39,
+  "outage_lab_evidence": "13aw-broker-outage-command-final.json",
+  "default_bound_regression_checks": 30,
+  "default_bound_regression_evidence": "13aw-bound-regression.json",
+  "financial_recovery_ok": true,
+  "one_receipt_one_extension": true,
+  "pre_injection_supervisor_unavailable_observed": true,
+  "pre_injection_failure_resolved": false,
+  "outage_publication_prerequisite": false,
+  "default_publication_prerequisite": true,
+  "lab_unit_inventory_after_cleanup": "empty",
+  "runtime_mask_inventory_after_cleanup": "empty",
+  "runtime_enable_implemented": false,
+  "existing_sessions_terminated": false,
+  "runtime_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "lease_seconds": 15,
+  "early_guard_seconds": 6
+}

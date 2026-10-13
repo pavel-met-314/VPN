@@ -1,0 +1,36 @@
+{
+  "stage": "13ar",
+  "date": "2026-10-12",
+  "scope": "explicit_staged_deployment_session_pinned_gate_and_lifecycle",
+  "sha256": {
+    "portal/app/quota_deployment.py": "0f3c633109eb31fb982f4979b07e5c726b4264e21b5c2559384301946129919b",
+    "portal/app/quota_composition.py": "d02d9c10ae963ce89ca8435adf6140429bef64a1f8ec453bcfe4777c0f10adad",
+    "portal/tests/test_quota_deployment_session.py": "3cabb49714dfa5d86a00e3f520d316a61b3946263a53dc464aec4758eb53bfc5"
+  },
+  "windows_related": {
+    "ok": true,
+    "skipped": 10,
+    "run": 41
+  },
+  "linux_related": {
+    "ok": true,
+    "skipped": 0,
+    "run": 57
+  },
+  "new_checks": 10,
+  "real_uid_sessions_verified": true,
+  "existing_gate_fd_pinned": true,
+  "gate_created_or_truncated": false,
+  "credentials_saved_uid_checked": true,
+  "runtime_checks_before_loops": true,
+  "runtime_drift_stops_siblings": true,
+  "default_activation_changed": false,
+  "single_worker_lifetime_ownership": false,
+  "full_sqlite_systemd_xray_acceptance": false,
+  "runtime_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "broker_sha256": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+  "lease_seconds": 15,
+  "early_guard_seconds": 6
+}

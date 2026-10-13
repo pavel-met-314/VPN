@@ -1,0 +1,41 @@
+{
+  "stage": "13as",
+  "date": "2026-10-12",
+  "scope": "single_worker_lifetime_ownership_and_real_uid_wal_unix_integration",
+  "sha256": {
+    "portal/app/quota_deployment.py": "5303062304dbd3de1580648f64ce18289d848c0b604a5ca63d0f4cf66c1c2400",
+    "portal/app/quota_composition.py": "3edafd769e670e2d4aae6946eb051ee913f10639a5ea0da08af7a4910ee9fb92",
+    "portal/tests/test_quota_deployment.py": "307454ec65050acd1a82fbca46f5b3bbbaafdd97fcbdfdee43fda887e53d692f",
+    "portal/tests/test_quota_worker_ownership.py": "cc3746825935006653fb647417e6a0d5bba26ef8dd23f60a3cf66738cff0f4dd"
+  },
+  "manifest_schema_version": 2,
+  "windows_related": {
+    "ok": true,
+    "skipped": 29,
+    "run": 50
+  },
+  "linux_related": {
+    "ok": true,
+    "skipped": 0,
+    "run": 64
+  },
+  "new_linux_checks": 7,
+  "second_worker_denied": true,
+  "portal_coexists": true,
+  "sigkill_kernel_lock_recovery": true,
+  "incomplete_shutdown_retains_ownership": true,
+  "real_uid_processes": true,
+  "real_sqlite_wal_readonly": true,
+  "real_unix_so_peercred": true,
+  "root_command_peer_rejected": true,
+  "financial_receipts": 1,
+  "native_extension_days": 30,
+  "listener_activation": "root-prebound inherited pass_fds, not systemd FD3",
+  "broker_and_xray_proof": "synthetic",
+  "full_runtime_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "broker_sha256": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+  "lease_seconds": 15,
+  "early_guard_seconds": 6
+}

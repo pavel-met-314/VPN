@@ -1,0 +1,32 @@
+{
+  "stage": "13aj",
+  "date": "2026-10-12",
+  "scope": "private_read_only_broker_access_view",
+  "sha256": {
+    "portal/app/quota_service.py": "9f50524d7c9e017a8250934b2a05c6e90894bdeaf30cf784786a67111c652593",
+    "portal/app/quota_composition.py": "3914406b7df943f852408ef1f48e544ca2fd24d3bbed46040209e738b36562ee",
+    "portal/tests/test_quota_access_view.py": "d6ed5aa08fb17bb0ce3ef9fa0562e7375e8581f04a0d25d098a2092c44839c22",
+    "portal/tests/test_quota_composition.py": "aed2ee8fffac47773cb5b3cd4e9e809ffce2c665680fa1b07a2be145f0bccc7c"
+  },
+  "windows_quota": {
+    "run": 228,
+    "skipped": 11,
+    "ok": true,
+    "excluded": "test_quota_read_integration: missing itsdangerous"
+  },
+  "linux_root_related": {
+    "run": 37,
+    "skipped": 0,
+    "ok": true,
+    "includes": "access_view, composition, service, reader"
+  },
+  "root_socket_fixture_snapshot": true,
+  "production_broker_integration_accepted": false,
+  "read_can_issue_allowed": false,
+  "runtime_enable_implemented": false,
+  "caller_cutover": false,
+  "vps_modified": false,
+  "public_contract_modified": false,
+  "canonical_memory_modified": false,
+  "initial_test_fixture_error": "XuiAdmin.db absent; replaced with synthetic ClientTraffic"
+}

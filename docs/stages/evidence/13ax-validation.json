@@ -1,0 +1,73 @@
+{
+  "stage": "13ax",
+  "date": "2026-10-13",
+  "sha256": {
+    "scripts/13ax-broker-diagnosis-lab.py": "8e016fe69d8fea770f45b22765368c30d066b5e75ea6f06e2895f73d02f5d3bc",
+    "scripts/13av-bound-worker-xray-lab.py": "145d52ca87274c165e54620ccd1245a57ac235d6558ec5742e36fe1a28be8dc6",
+    "scripts/13au-worker-broker-xray-lab.py": "153b28eb64d9d1ed14edf64c46cf7f215119b4b7e0ff1752a2e905b89004bc64",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f"
+  },
+  "linux_broker_tests": {
+    "ok": true,
+    "run": 93,
+    "seconds": 5.0,
+    "skipped": 0
+  },
+  "windows_ast_ok": true,
+  "windows_heavy_suite_rerun": false,
+  "runs": [
+    {
+      "evidence": "13ax-broker-diagnosis-baseline.json",
+      "status": "local_xray_sandbox_checks_passed",
+      "checks": 29,
+      "all_checks_true": true,
+      "sqlite_errors": 4,
+      "supervisor_exits": 1
+    },
+    {
+      "evidence": "13ax-broker-diagnosis-wal-control.json",
+      "status": "local_xray_sandbox_checks_passed",
+      "checks": 29,
+      "all_checks_true": true,
+      "sqlite_errors": 0,
+      "supervisor_exits": 1
+    },
+    {
+      "evidence": "13ax-broker-diagnosis-wal-repeat.json",
+      "status": "local_xray_sandbox_checks_passed",
+      "checks": 29,
+      "all_checks_true": true,
+      "sqlite_errors": 0,
+      "supervisor_exits": 1
+    },
+    {
+      "evidence": "13ax-broker-diagnosis-drift.json",
+      "status": "local_xray_sandbox_checks_passed",
+      "checks": 29,
+      "all_checks_true": true,
+      "sqlite_errors": 0,
+      "supervisor_exits": 1
+    },
+    {
+      "evidence": "13ax-broker-diagnosis-final.json",
+      "status": "local_xray_sandbox_checks_passed",
+      "checks": 29,
+      "all_checks_true": true,
+      "sqlite_errors": 0,
+      "supervisor_exits": 0
+    }
+  ],
+  "baseline_SQLITE_READONLY_DIRECTORY_confirmed": true,
+  "expiry_commit_drift_confirmed": true,
+  "drift_expiry_delta_ms": 2592000000,
+  "failure_resolved": false,
+  "lab_units_after_cleanup": "empty",
+  "production_broker_changed": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "runtime_accepted": false,
+  "lease_seconds": 15,
+  "guard_seconds": 6,
+  "proposal_apply_check": true
+}

@@ -1,0 +1,35 @@
+{
+  "stage": "13al",
+  "date": "2026-10-12",
+  "scope": "disabled_config_and_explicit_staged_portal_clients",
+  "sha256": {
+    "portal/app/config.py": "a28df34ae7583c07da8eeb2a497da438e43f37b968fc547d211af293510503cc",
+    "portal/app/quota_composition.py": "9edeec58696b31a5c44ec0c03f24634b9d4460daeef8dfe1c4f7e316cd01524d",
+    "portal/config.example.yaml": "eb3ea9e4bcd3bf79e2578d2a2c9967ee0a9d071f372e75d4562d9e4f78323805",
+    "portal/tests/test_quota_portal_clients.py": "3fc957393abec32cba8859f03d4140b64d5e83d6d43b7c06c5f24ea12d51a35b"
+  },
+  "windows_targeted": {
+    "run": 37,
+    "skipped": 0,
+    "ok": true
+  },
+  "windows_quota_connections_admin": {
+    "run": 280,
+    "skipped": 13,
+    "ok": true,
+    "excluded": "test_quota_read_integration: missing itsdangerous"
+  },
+  "linux_related": {
+    "run": 56,
+    "skipped": 1,
+    "ok": true
+  },
+  "default_enabled": false,
+  "config_enabled_true_accepted": false,
+  "automatic_client_io": false,
+  "caller_cutover": false,
+  "runtime_enable_implemented": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "http_and_wire_contract_modified": false
+}

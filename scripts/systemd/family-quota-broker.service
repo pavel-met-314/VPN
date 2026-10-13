@@ -1,0 +1,42 @@
+# Prepared locally only. Never install/start before isolated runtime acceptance.
+[Unit]
+Description=Family VPN quota broker and independent finite fence
+Requires=family-quota-broker.socket
+After=family-quota-broker.socket x-ui.service
+ConditionPathExists=/etc/family-quota/broker.json
+ConditionPathExists=/etc/family-quota/capability.json
+ConditionPathExists=/etc/family-quota/deployment.json
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/bin/python3 -I -B /usr/local/sbin/family-quota-broker --serve
+StateDirectory=family-quota-broker
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+KillMode=control-group
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/family-quota-broker
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+LockPersonality=true
+RestrictRealtime=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+MemoryMax=256M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,1595 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "broker_phase_before_cleanup": {
+    "broker_error_code": "SUPERVISOR_UNAVAILABLE",
+    "checks": {
+      "cold_start_fences_actual_memberships": true,
+      "cold_start_has_no_restored_lease": true,
+      "manager_fd3_root_broker": true
+    },
+    "issue_type": "Unavailable"
+  },
+  "checks": {
+    "actual_runtime_membership_policy_proof": true,
+    "actual_worker_credentials_and_fd3": true,
+    "both_existing_streams_survive": true,
+    "both_new_vless_connections_denied": true,
+    "bound_session_fd3_durable_accept": true,
+    "broker_clean_stop": true,
+    "cold_start_fences_actual_memberships": true,
+    "cold_start_has_no_restored_lease": true,
+    "completed_replay_after_clean_restart": true,
+    "composed_collector_commits_real_counters": true,
+    "crash_keeps_inbox_and_applied_journal": true,
+    "echo_thread_reaped": true,
+    "manager_fd3_root_broker": true,
+    "manager_removes_worker_socket": true,
+    "native_commit_before_crash": true,
+    "new_vless_connections_denied": true,
+    "new_worker_pid_same_socket_and_ledger": true,
+    "no_receipt_before_runtime_confirmation": true,
+    "one_extension_preserves_disabled_policy": true,
+    "one_financial_receipt": true,
+    "portal_session_reads_actual_wal": true,
+    "real_worker_request_and_root_peer": true,
+    "recovery_completes_same_command": true,
+    "session_fixture_tree_removed": true,
+    "session_sigterm_closes_and_restores_handler": true,
+    "temporary_runtime_tree_removed": true,
+    "temporary_state_removed": true,
+    "test_units_stopped": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "diagnostic_exceptions": [
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.604211,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.627518,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.67787,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.728827,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.758282,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.783686,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.809815,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.83744,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.875072,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.896082,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.916797,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.941585,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.961914,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 47.983968,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.093183,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.143647,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.167145,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.194092,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.197849,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.229301,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.254268,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.294854,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.300884,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.395394,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.440234,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.474482,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.495942,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.509088,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.534605,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.563887,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.58838,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.59639,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.699695,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.736769,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.763351,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.787179,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.800076,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.816203,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.839583,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 48.862732,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 48.900586,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.001357,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.002128,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.031573,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.063396,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.100354,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.101771,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.121403,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.142926,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.202201,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.314183,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.322992,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.350029,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.395978,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.414778,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.422111,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.4438,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.466768,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.515292,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.606552,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.615739,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.637629,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.667311,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.690378,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.712163,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.716198,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.733676,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.816685,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.873453,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.901765,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 49.917253,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.926261,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.951412,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 49.980138,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 50.003653,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 50.017704,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 50.120697,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 50.149624,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 50.175586,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 50.203907,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 50.204254,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 716,
+      "monotonic": 50.204308,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 50.207905,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 50.233919,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 50.256393,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 50.286179,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 50.305071,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 50.405568,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 50.431253,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 50.431405,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 50.431492,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 50.431544,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 50.43158,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 50.431614,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 50.447197,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 50.447312,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 50.447388,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 50.447435,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 50.447468,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 50.447497,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "tick",
+      "issue_type": "Unavailable",
+      "line": 1485,
+      "monotonic": 50.447671,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "fences",
+      "issue_type": "Unavailable",
+      "line": 1490,
+      "monotonic": 50.447727,
+      "pid": 444,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 50.506164,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1504,
+      "monotonic": 50.506457,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "SUPERVISOR_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1506,
+      "monotonic": 50.506543,
+      "pid": 444,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 17,
+      "function": "acquire_journal",
+      "issue_type": "FileExistsError",
+      "line": 1542,
+      "monotonic": 51.578528,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.714618,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.781561,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.807334,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.831941,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.855702,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.885707,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.923168,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.947338,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 51.971851,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.001529,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.025654,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.045913,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.184462,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.208326,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.230573,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.25405,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 52.274033,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.278985,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.309711,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.453783,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.483517,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.507862,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.533045,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.556775,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.579043,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 52.592179,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 52.692627,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.737352,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.765446,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.789594,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 52.793169,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.818487,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.845099,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 52.870261,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 52.893501,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 52.994017,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.011591,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.033882,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.075764,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 53.094528,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.114446,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.1382,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.161329,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 53.195033,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 53.295532,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.297743,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.32154,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.346091,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.372392,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.395023,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 53.396401,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.418955,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 53.497048,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.558669,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.580775,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 53.597617,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.601042,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.624985,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.646638,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.672415,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": null,
+      "function": "serve",
+      "issue_type": "TimeoutError",
+      "line": 1459,
+      "monotonic": 53.810383,
+      "pid": 1119,
+      "thread": "request_or_startup"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.837408,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.864195,
+      "pid": 1119,
+      "thread": "fence"
+    },
+    {
+      "errno": 3,
+      "function": "bounded_command",
+      "issue_type": "ProcessLookupError",
+      "line": 773,
+      "monotonic": 53.894114,
+      "pid": 1119,
+      "thread": "fence"
+    }
+  ],
+  "recovery": {
+    "crash_stage": "native_committed_awaiting_runtime",
+    "deployment_session": true,
+    "existing_sessions_terminated": false,
+    "financial_action": "extend_disabled_30_days",
+    "full_worker_composition": true,
+    "no_broker_stop_injection": true,
+    "runtime_enable_implemented": false,
+    "runtime_proof": "actual_pinned_API_and_native_snapshot",
+    "trace_changes_broker_source": false
+  },
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "unchanged_broker_exception_diagnosis_without_STOP_injection",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13ax-broker-diagnosis-lab.py": "07c329ae3a37e4f2868119ada7a55c632c2b38b03f2633c90b4b75cb68665331",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "local_xray_sandbox_checks_passed"
+}

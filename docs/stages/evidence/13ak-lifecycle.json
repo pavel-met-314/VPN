@@ -1,0 +1,33 @@
+{
+  "stage": "13ak",
+  "date": "2026-10-12",
+  "scope": "private_worker_lifecycle_and_local_manager_activation",
+  "sha256": {
+    "portal/app/quota_composition.py": "c1cfd8aa1ac51be0717a639445d31d1b757793b6063164d619f26ed6dc69f8e1",
+    "portal/tests/test_quota_lifecycle.py": "18b1f725d8d237cbf9023f1cd27e0928f546957fcbb415b1c364fef92c35acc9",
+    "scripts/13ak-worker-lifecycle-lab.py": "6ce44b9359814ead851b3fc28c8a7e970483c7690f090075ae04b524abbb643f"
+  },
+  "windows_quota": {
+    "run": 237,
+    "skipped": 13,
+    "ok": true,
+    "excluded": "test_quota_read_integration: missing itsdangerous"
+  },
+  "linux_related": {
+    "run": 41,
+    "skipped": 1,
+    "ok": true
+  },
+  "local_systemd": {
+    "checks": 12,
+    "all_true": true,
+    "evidence": "13ak-systemd-lifecycle.json"
+  },
+  "first_lab_failure": "definite WORKER_BUSY before accepted; fixed lab-only bounded retry",
+  "production_config_and_units_created": false,
+  "runtime_enable_implemented": false,
+  "caller_cutover": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "public_contract_modified": false
+}

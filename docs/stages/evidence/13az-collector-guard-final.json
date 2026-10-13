@@ -1,0 +1,48 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "checks": {
+    "actual_nonroot_collector_ready": true,
+    "both_existing_streams_survive": true,
+    "both_new_vless_connections_denied": true,
+    "broker_clean_stop": true,
+    "broker_outage_incomplete_observation_not_published": true,
+    "cold_start_fences_actual_memberships": true,
+    "cold_start_has_no_restored_lease": true,
+    "collector_sigkill_reaped": true,
+    "echo_thread_reaped": true,
+    "fresh_observation_after_broker_restart": true,
+    "independent_fence_before_strict_15_seconds": true,
+    "manager_fd3_root_broker": true,
+    "new_connections_remain_denied_after_worker_loss": true,
+    "nonzero_real_xray_counters_committed": true,
+    "outage_does_not_advance_valid_at": true,
+    "previous_broker_phase_clean": true,
+    "real_stats_durable_observation_published": true,
+    "real_worker_request_and_root_peer": true,
+    "temporary_runtime_tree_removed": true,
+    "temporary_state_removed": true,
+    "test_units_stopped": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "recovery": {
+    "existing_sessions_terminated": false,
+    "full_worker_composition": false,
+    "observation_age_at_fence_ms": 9271,
+    "producer": "actual_QuotaCollector_StatsReader_BrokerClient",
+    "runtime_enable_implemented": false,
+    "worker_loss_to_fence_seconds": 9.124
+  },
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "actual_collector_root_broker_xray_outage_local_fixture",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13au-worker-broker-xray-lab.py": "153b28eb64d9d1ed14edf64c46cf7f215119b4b7e0ff1752a2e905b89004bc64",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "6087a60fa37376f1417b1a52ef6e59f25f7c47955bfda43d63c2b0c479bf6077",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "local_xray_sandbox_checks_passed"
+}

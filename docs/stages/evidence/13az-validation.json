@@ -1,0 +1,53 @@
+{
+  "stage": "13az",
+  "date": "2026-10-13",
+  "sha256": {
+    "scripts/family-quota-broker": "6087a60fa37376f1417b1a52ef6e59f25f7c47955bfda43d63c2b0c479bf6077",
+    "scripts/tests/test_quota_broker.py": "6cdc9ec90feb73276f25494c8ebc37256898f670306b6cab44a7dcd5af4f7e2f",
+    "scripts/13az-native-reader-lifecycle-lab.py": "4c2f54dda140284aed69dd569415b8060817d5ecbea7df749ed94eb236a5fe94",
+    "scripts/13ax-broker-diagnosis-lab.py": "8e016fe69d8fea770f45b22765368c30d066b5e75ea6f06e2895f73d02f5d3bc",
+    "scripts/13ay-broker-drift-recovery-lab.py": "6169fabc26493f2063ba8d9471cf9bd262da800236ccde1100485495de6b2973",
+    "scripts/13av-bound-worker-xray-lab.py": "145d52ca87274c165e54620ccd1245a57ac235d6558ec5742e36fe1a28be8dc6",
+    "scripts/13au-worker-broker-xray-lab.py": "153b28eb64d9d1ed14edf64c46cf7f215119b4b7e0ff1752a2e905b89004bc64",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d"
+  },
+  "linux_broker": {
+    "ok": true,
+    "executed": 108,
+    "run": 108,
+    "skipped": 0,
+    "seconds": 5.046
+  },
+  "windows_broker": {
+    "ok": true,
+    "executed": 92,
+    "run": 108,
+    "skipped": 16,
+    "seconds": 13.312
+  },
+  "lifecycle_evidence": "13az-native-reader-lifecycle-accepted-local.json",
+  "lifecycle_checks": 32,
+  "native_writer_closed_before_financial_command": true,
+  "external_native_keepalive_after_broker_start": false,
+  "native_sqlite_errors": 0,
+  "native_reader_persistent_read_transaction": false,
+  "source_mode": "ro",
+  "missing_startup_sidecars_fail_closed": true,
+  "replaced_native_inode_fail_closed": true,
+  "automatic_native_repair": false,
+  "drift_regression_evidence": "13az-native-reader-drift-regression.json",
+  "drift_regression_checks": 31,
+  "guard_evidence": "13az-collector-guard-final.json",
+  "guard_checks": 22,
+  "observation_age_at_fence_ms": 9271,
+  "worker_loss_to_fence_seconds": 9.124,
+  "lease_seconds": 15,
+  "guard_seconds": 6,
+  "ast_ok": true,
+  "lab_units_after_cleanup": "empty",
+  "vps_modified": false,
+  "runtime_accepted": false,
+  "canonical_memory_modified": false,
+  "proposal_apply_check": true,
+  "production_bootstrap_accepted": false
+}

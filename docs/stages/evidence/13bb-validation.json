@@ -1,0 +1,24 @@
+{
+  "stage": "13bb",
+  "linux_broker_tests": {
+    "tests": 108,
+    "result": "OK",
+    "seconds": 14.274
+  },
+  "windows_ast": "OK",
+  "disposable_unit_inventory": "empty",
+  "production_changes": false,
+  "runtime_accepted": false,
+  "baseline-proof": {
+    "checks": 22,
+    "all_true": true,
+    "status": "local_xray_sandbox_checks_passed",
+    "evidence_sha256": "3a4477e6afc66ca4c69ad3a088c23f173ea446124620d73c63d76f93c4bcf3c1"
+  },
+  "contention-final": {
+    "checks": 25,
+    "all_true": true,
+    "status": "local_xray_sandbox_checks_passed",
+    "evidence_sha256": "72ded8ea54a097c178ce62463b1a0aeb58e61e43c113807ae0bbf0d8b7bae78e"
+  }
+}

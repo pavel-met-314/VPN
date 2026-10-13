@@ -1,0 +1,17 @@
+{
+  "checks": {
+    "manager_activated_socket_accepts_command": false,
+    "actual_scheduler_completes_financial_command": false,
+    "manager_fd3_metadata": true,
+    "runtime_returned_cleanly": true,
+    "signal_handler_restored": true,
+    "worker_uid": true,
+    "service_stop_keeps_manager_socket_inode": true,
+    "socket_unit_stop_removes_only_lab_socket": true,
+    "temporary_tree_cleaned": true
+  },
+  "synthetic_broker_and_runtime": true,
+  "production_units_changed": false,
+  "worker_uid": 1000,
+  "manager": "local_systemd"
+}

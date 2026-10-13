@@ -1,0 +1,29 @@
+{
+  "account_count": 10,
+  "attempts_per_slow_account": [
+    1,
+    1
+  ],
+  "broker_source_sha256": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+  "checks": {
+    "all_logical_fences_persisted": true,
+    "healthy_accounts_disabled": true,
+    "healthy_accounts_fenced": true,
+    "slow_account_attempts_expected": true,
+    "slow_accounts_unavailable": true
+  },
+  "first_healthy_disable_delay_seconds": 1.026,
+  "first_healthy_within_15_seconds": true,
+  "limitation": "Injected runtime/source; no Xray API, root service or VPS acceptance",
+  "lock_budget_met": true,
+  "lock_error": "DEADLINE",
+  "lock_requested_budget_seconds": 0.1,
+  "lock_response_seconds": 0.1,
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "isolated_local_unprivileged_fault_injection",
+  "slow_account_count": 2,
+  "status": "local_fault_checks_passed",
+  "tick_seconds": 1.165,
+  "timing_tolerance_seconds": 0.05
+}

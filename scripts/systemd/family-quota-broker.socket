@@ -1,0 +1,18 @@
+# Prepared locally only. Group membership and root configuration require deployment approval.
+[Unit]
+Description=Family VPN quota broker Unix socket
+ConditionPathExists=/etc/family-quota/deployment.json
+
+[Socket]
+ListenStream=/run/family-quota/broker.sock
+SocketUser=root
+SocketGroup=family-quota-broker-access
+SocketMode=0660
+DirectoryMode=0755
+Accept=no
+Service=family-quota-broker.service
+Backlog=16
+RemoveOnStop=no
+
+[Install]
+WantedBy=sockets.target

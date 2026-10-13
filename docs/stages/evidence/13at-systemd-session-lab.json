@@ -1,0 +1,29 @@
+{
+  "stage": "13at",
+  "checks": {
+    "fd3_accepted_durable_command": true,
+    "portal_readonly_wal": true,
+    "actual_worker_credentials": true,
+    "actual_systemd_fd3_metadata": true,
+    "second_worker_rejected": true,
+    "crash_keeps_socket_inode": true,
+    "crash_keeps_durable_inbox": true,
+    "restart_completes_same_command": true,
+    "restart_new_pid_same_socket": true,
+    "sigterm_clean_and_restores_handler": true,
+    "stop_preserves_manager_socket": true,
+    "clean_restart_completed_replay": true,
+    "exactly_one_financial_receipt": true,
+    "exactly_one_extension": true,
+    "ledger_and_ownership_inodes_preserved": true,
+    "socket_manager_removes_own_socket": true,
+    "temporary_tree_removed": true
+  },
+  "synthetic_broker_and_runtime": true,
+  "permanent_units_changed": false,
+  "vps_modified": false,
+  "worker_uid": 65534,
+  "portal_uid": 1301,
+  "manager": "local_systemd",
+  "runtime_accepted": false
+}

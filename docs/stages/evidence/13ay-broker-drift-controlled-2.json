@@ -1,0 +1,48 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "checks": {
+    "both_existing_streams_survive": true,
+    "both_new_vless_connections_denied": true,
+    "real_worker_request_and_root_peer": true,
+    "session_fixture_tree_removed": true,
+    "temporary_state_removed": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "diagnostic_exceptions": [],
+  "failure_locations": [
+    {
+      "file": "13ay-broker-drift-recovery-lab.py",
+      "function": "exercise",
+      "line": 90
+    },
+    {
+      "file": "13av-bound-worker-xray-lab.py",
+      "function": "exercise",
+      "line": 217
+    },
+    {
+      "file": "13av-bound-worker-xray-lab.py",
+      "function": "portal_call",
+      "line": 205
+    },
+    {
+      "file": "13at-session-systemd-lab.py",
+      "function": "manager",
+      "line": 107
+    }
+  ],
+  "issue_type": "RuntimeError",
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "bounded_fence_recovery_actual_native_commit_local_fixture",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13ay-broker-drift-recovery-lab.py": "d01343fd7839d06a0627dec1734836b3138662b9392d1c6f63526fddb7d9dc71",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "ea60ffefca84e9cf47f9075cef8854aceeae7d84a3ec866bcac4ff3aedf95e49",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "failed"
+}

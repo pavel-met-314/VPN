@@ -1,0 +1,43 @@
+{
+  "stage": "13am",
+  "date": "2026-10-12",
+  "scope": "explicit_worker_admin_bridge",
+  "sha256": {
+    "portal/app/quota_entry.py": "a50523af840738d0150c08d2e7316bdc73088ccf0eec98ccce6e8e6ce8302ec3",
+    "portal/app/quota_composition.py": "dd6ee68da31596caccc198b18c95b98316e53ed8ae93de3b954fda1a5a750cc3",
+    "portal/app/admin_service.py": "82d282f6aa61bb29f0c310af7698ed46a689d7b01636056701ce186558ad88e4",
+    "portal/tests/test_quota_worker_admin_bridge.py": "a1fe8b4ed72cb0831e58a5d10bba3b892d089bf55e8fda45e07dabbfa0d5e31e"
+  },
+  "windows_general": {
+    "run": 290,
+    "skipped": 13,
+    "ok": true,
+    "scope": "quota+connections+admin; before extra socket bridge test"
+  },
+  "windows_final_bridge": {
+    "run": 11,
+    "skipped": 1,
+    "ok": true
+  },
+  "linux_related": {
+    "run": 50,
+    "skipped": 1,
+    "ok": true
+  },
+  "linux_final_bridge": {
+    "run": 11,
+    "skipped": 0,
+    "ok": true
+  },
+  "real_linux_command_socket": true,
+  "runtime_broker_proofs": "synthetic",
+  "completion_requires_read_only_durable_identity_proof": true,
+  "automatic_ambiguous_retry": false,
+  "global_legacy_write_guard": false,
+  "automatic_caller_cutover": false,
+  "config_enable_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "http_and_wire_contract_modified": false,
+  "web_read_integration_excluded": "known missing itsdangerous"
+}

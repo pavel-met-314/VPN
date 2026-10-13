@@ -1,0 +1,47 @@
+{
+  "stage": "13ao",
+  "date": "2026-10-12",
+  "scope": "existing_caller_factories_explicit_trusted_staging_injection",
+  "sha256": {
+    "portal/app/config.py": "19cf3282f41e7ef6642f4c064ac5e2193587d073d2d349504c216fcba7fd2327",
+    "portal/app/quota_composition.py": "48d8b969111974f23e6d5437cd3a074898cc19d18ef15c83f572277737a38cd5",
+    "portal/app/main.py": "69f49ff888188dbaf738b579d10098baf40088122ae30f6022c241916c56cb28",
+    "portal/app/client_api.py": "96057b99a52d4f800dd4989653826f15bab6788da64f8b1f3a26de3eb1428a4f",
+    "portal/app/tg_admin.py": "7ca24e66efe924e038c463ecc9c6067a51729cad5a037134129fd90c9861c369",
+    "portal/app/telegram_bot.py": "c6a8fe757fe399b8f39abc7e253a3a809caf6f116f88746ba86a73d3731554ea",
+    "portal/app/billing_cron.py": "7385a72be86915528c6e8f86222533ef119269d5fbd4e9e0019d0a09c8ba6cc4",
+    "portal/tests/test_quota_caller_routing.py": "8280c249fe49ab5dce885e1db541bda71a27d54bc42f42a768edb0978400627d"
+  },
+  "windows_full_before_two_additional_caller_checks": {
+    "skipped": 14,
+    "ok": true,
+    "run": 394
+  },
+  "windows_final_related": {
+    "skipped": 2,
+    "ok": true,
+    "run": 53,
+    "caller_checks": 9
+  },
+  "linux_final_related": {
+    "skipped": 0,
+    "ok": true,
+    "run": 44,
+    "web_tests": false
+  },
+  "default_activation": false,
+  "yaml_enable_accepted": false,
+  "html_managed_billing_status": 503,
+  "cron_native_writes_suppressed_with_injection": true,
+  "worker_unavailable_legacy_fallback": false,
+  "production_authority_accepted": false,
+  "runtime_accepted": false,
+  "os_boundary_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "commit_created": false,
+  "broker_sha256": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+  "lease_seconds": 15,
+  "early_guard_seconds": 6,
+  "local_dependency_repair": "Ignored target install of existing pinned itsdangerous 2.2.0, qrcode 8.0, bcrypt 4.0.1; no requirements/global environment change"
+}

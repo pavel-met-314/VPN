@@ -1,0 +1,28 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "checks": {
+    "actual_nonroot_collector_ready": true,
+    "both_existing_streams_survive": true,
+    "both_memberships_present_before_guard": false,
+    "both_new_vless_connections_denied": true,
+    "fixture_api_add_succeeded": true,
+    "real_observation_published_and_reconciled": true,
+    "real_worker_request_and_root_peer": true,
+    "temporary_state_removed": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "issue_type": "ValueError",
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "actual_present_membership_removal_strict_15_seconds_local_fixture",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13bb-live-membership-deadline-lab.py": "27922e213f7cc452dcd6a5b05a5cb246b0a05ba7b7bef78c97c6c46cee6d21a6",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "6087a60fa37376f1417b1a52ef6e59f25f7c47955bfda43d63c2b0c479bf6077",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "failed"
+}

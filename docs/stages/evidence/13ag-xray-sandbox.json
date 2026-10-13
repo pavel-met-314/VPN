@@ -1,0 +1,37 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "checks": {
+    "both_existing_streams_survive": true,
+    "both_new_vless_connections_denied": true,
+    "both_runtime_users_present": true,
+    "broker_complete_membership_proof": true,
+    "cold_fence_reapplied": true,
+    "disable_does_not_claim_termination": true,
+    "durable_action_replay_no_second_dispatch": true,
+    "echo_thread_reaped": true,
+    "exact_capabilities_and_nnp": true,
+    "generation_unchanged": true,
+    "logical_fence_active": true,
+    "manager_socket_activation": true,
+    "native_disabled_wal_policy": true,
+    "native_policy_unchanged": true,
+    "real_worker_request_and_root_peer": true,
+    "supervisor_clean_stop": true,
+    "temporary_runtime_tree_removed": true,
+    "temporary_state_removed": true,
+    "test_units_stopped": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "real_xray_native_wal_transient_broker_sandbox_injected_ledger",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "3b92c4592761fc338019f2719edd816033957dcfc2e0f9984a38c9ad22b7122d",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "local_xray_sandbox_checks_passed"
+}

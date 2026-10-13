@@ -1,0 +1,39 @@
+{
+  "stage": "13at",
+  "date": "2026-10-12",
+  "scope": "root_managed_systemd_fd3_deployment_session_recovery",
+  "sha256": {
+    "portal/app/quota_transport.py": "6da10906aac4114f09e3d9011c1b05c8c9eca019a42aeb87e875db64587a7459",
+    "portal/app/quota_composition.py": "d142a04bc012d2a018ec64f2f9f03990a78f2131b74dc4458c1c0de5c08dbeb7",
+    "portal/tests/test_quota_systemd_session.py": "8e98b44b7de595b703e32cb74b53dea56cef2d4de46c2247016269c344789e0c",
+    "scripts/13at-session-systemd-lab.py": "fcbfd0101253bf6ecad8668302819a9b1b57b7b30de88c1112fe3da7febb062e"
+  },
+  "windows_related": {
+    "ok": true,
+    "run": 42,
+    "skipped": 11
+  },
+  "linux_related": {
+    "ok": true,
+    "run": 50,
+    "skipped": 0
+  },
+  "new_activation_checks": 2,
+  "actual_systemd_lab_checks": 17,
+  "actual_systemd_lab_evidence": "13at-systemd-session-lab.json",
+  "lab_unit_inventory_after_cleanup": "empty",
+  "numeric_nss_groups_rejected": [
+    1302,
+    1000
+  ],
+  "existing_lab_worker_uid": 65534,
+  "lab_portal_uid": 1301,
+  "production_worker_identity_accepted": false,
+  "broker_and_xray_proof": "synthetic",
+  "runtime_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "broker_sha256": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+  "lease_seconds": 15,
+  "early_guard_seconds": 6
+}

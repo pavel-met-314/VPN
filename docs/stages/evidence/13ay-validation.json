@@ -1,0 +1,50 @@
+{
+  "stage": "13ay",
+  "date": "2026-10-13",
+  "sha256": {
+    "scripts/family-quota-broker": "ea60ffefca84e9cf47f9075cef8854aceeae7d84a3ec866bcac4ff3aedf95e49",
+    "scripts/tests/test_quota_broker.py": "844ab3db6aa8533b5f1586b01c614d8e094de8a74cf09d99ab38fa423e16f15d",
+    "scripts/13ay-broker-drift-recovery-lab.py": "6169fabc26493f2063ba8d9471cf9bd262da800236ccde1100485495de6b2973",
+    "scripts/13ax-broker-diagnosis-lab.py": "8e016fe69d8fea770f45b22765368c30d066b5e75ea6f06e2895f73d02f5d3bc",
+    "scripts/13av-bound-worker-xray-lab.py": "145d52ca87274c165e54620ccd1245a57ac235d6558ec5742e36fe1a28be8dc6",
+    "scripts/13au-worker-broker-xray-lab.py": "153b28eb64d9d1ed14edf64c46cf7f215119b4b7e0ff1752a2e905b89004bc64",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d"
+  },
+  "linux_broker": {
+    "run": 98,
+    "executed": 98,
+    "seconds": 5.34,
+    "skipped": 0,
+    "ok": true
+  },
+  "windows_broker": {
+    "run": 98,
+    "executed": 85,
+    "seconds": 15.705,
+    "skipped": 13,
+    "ok": true
+  },
+  "controlled_evidence": "13ay-broker-drift-controlled-5.json",
+  "controlled_checks": 31,
+  "actual_native_commit_crossed_snapshot_pair": true,
+  "broker_survives_controlled_commit": true,
+  "collector_guard_evidence": "13ay-collector-guard-regression.json",
+  "collector_guard_checks": 22,
+  "observation_age_at_fence_ms": 9239,
+  "worker_loss_to_fence_seconds": 9.092,
+  "native_wal_failure_evidence": "13ay-native-wal-unresolved.json",
+  "native_wal_failure_resolved": false,
+  "proof_attempts_max": 2,
+  "existing_best_effort_fallback_max": 1,
+  "retry_deadline_renewed": false,
+  "lease_seconds": 15,
+  "guard_seconds": 6,
+  "account_slot_seconds": 4,
+  "cycle_seconds": 5,
+  "ast_ok": true,
+  "lab_units_after_cleanup": "empty",
+  "vps_modified": false,
+  "runtime_accepted": false,
+  "canonical_memory_modified": false,
+  "proposal_apply_check": true
+}

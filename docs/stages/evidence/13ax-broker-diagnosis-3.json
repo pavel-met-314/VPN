@@ -1,0 +1,1217 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "broker_phase_before_cleanup": {
+    "broker_error_code": "SUPERVISOR_UNAVAILABLE",
+    "checks": {
+      "cold_start_fences_actual_memberships": false,
+      "cold_start_has_no_restored_lease": true,
+      "manager_fd3_root_broker": true
+    },
+    "issue_type": "Unavailable"
+  },
+  "checks": {
+    "actual_worker_credentials_and_fd3": true,
+    "both_existing_streams_survive": true,
+    "both_new_vless_connections_denied": true,
+    "bound_session_fd3_durable_accept": true,
+    "composed_collector_commits_real_counters": true,
+    "crash_keeps_inbox_and_applied_journal": true,
+    "native_commit_before_crash": true,
+    "no_receipt_before_runtime_confirmation": true,
+    "portal_session_reads_actual_wal": true,
+    "real_worker_request_and_root_peer": true,
+    "session_fixture_tree_removed": true,
+    "temporary_state_removed": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "diagnostic_exceptions": [
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 87.231713,
+      "pid": 461,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "fence"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 87.232085,
+      "pid": 461,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 87.2322,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 87.232344,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 87.232389,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 87.232427,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 87.257399,
+      "pid": 461,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "fence"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 87.257564,
+      "pid": 461,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 87.257652,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 87.257699,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 87.257735,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 87.257766,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "tick",
+      "issue_type": "Unavailable",
+      "line": 1485,
+      "monotonic": 87.257914,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "fences",
+      "issue_type": "Unavailable",
+      "line": 1490,
+      "monotonic": 87.257956,
+      "pid": 461,
+      "thread": "fence"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1504,
+      "monotonic": 87.260222,
+      "pid": 461,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "SUPERVISOR_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1506,
+      "monotonic": 87.260336,
+      "pid": 461,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 87.824063,
+      "pid": 1068,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 87.824475,
+      "pid": 1068,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 87.824604,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 87.82475,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 87.824798,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 87.824836,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 87.841063,
+      "pid": 1068,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 87.841226,
+      "pid": 1068,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 87.841334,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 87.841386,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 87.841429,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 87.841522,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 87.862342,
+      "pid": 1068,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 87.862458,
+      "pid": 1068,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 87.862539,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 87.862581,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 87.862613,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 87.862641,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 87.876946,
+      "pid": 1068,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 87.87705,
+      "pid": 1068,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 87.877136,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 87.877181,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 87.877214,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 87.877243,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "tick",
+      "issue_type": "Unavailable",
+      "line": 1485,
+      "monotonic": 87.877388,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1499,
+      "monotonic": 87.87743,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "SUPERVISOR_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1506,
+      "monotonic": 87.877469,
+      "pid": 1068,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 88.252304,
+      "pid": 1073,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 88.252732,
+      "pid": 1073,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 88.252884,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 88.25305,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 88.253102,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 88.253144,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 88.273627,
+      "pid": 1073,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 88.273771,
+      "pid": 1073,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 88.273872,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 88.273926,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 88.273966,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 88.274002,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 88.29585,
+      "pid": 1073,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 88.295985,
+      "pid": 1073,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 88.29635,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 88.296449,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 88.296493,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 88.296528,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 88.311682,
+      "pid": 1073,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 88.311836,
+      "pid": 1073,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 88.311931,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 88.311985,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 88.312126,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 88.312225,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "tick",
+      "issue_type": "Unavailable",
+      "line": 1485,
+      "monotonic": 88.312497,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1499,
+      "monotonic": 88.312565,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "SUPERVISOR_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1506,
+      "monotonic": 88.312621,
+      "pid": 1073,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 88.870873,
+      "pid": 1078,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 88.871177,
+      "pid": 1078,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 88.871277,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 88.871404,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 88.871447,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 88.871482,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 88.889698,
+      "pid": 1078,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 88.889846,
+      "pid": 1078,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 88.889935,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 88.889981,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 88.890015,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 88.890045,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 88.910797,
+      "pid": 1078,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 88.910912,
+      "pid": 1078,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 88.910988,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 88.911033,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 88.911067,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 88.911095,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 88.926056,
+      "pid": 1078,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 88.926233,
+      "pid": 1078,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 88.926355,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 88.926418,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 88.926464,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 88.926503,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "tick",
+      "issue_type": "Unavailable",
+      "line": 1485,
+      "monotonic": 88.926676,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1499,
+      "monotonic": 88.926732,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "SUPERVISOR_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1506,
+      "monotonic": 88.926782,
+      "pid": 1078,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 89.373358,
+      "pid": 1083,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 89.373739,
+      "pid": 1083,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 89.373857,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 89.374086,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 89.374147,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 89.374188,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 89.392196,
+      "pid": 1083,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 89.392338,
+      "pid": 1083,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 89.392443,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 89.392499,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 89.39254,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 89.392577,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 89.416627,
+      "pid": 1083,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 89.416779,
+      "pid": 1083,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 89.416923,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 89.417085,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 89.417149,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 649,
+      "monotonic": 89.417192,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "_capture",
+      "issue_type": "OperationalError",
+      "line": 1046,
+      "monotonic": 89.433215,
+      "pid": 1083,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "function": "__call__",
+      "issue_type": "OperationalError",
+      "line": 1036,
+      "monotonic": 89.433369,
+      "pid": 1083,
+      "sqlite_errorcode": 1544,
+      "sqlite_errorname": "SQLITE_READONLY_DIRECTORY",
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "__call__",
+      "issue_type": "Unavailable",
+      "line": 1041,
+      "monotonic": 89.433467,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_snapshot",
+      "issue_type": "Unavailable",
+      "line": 1251,
+      "monotonic": 89.433521,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "disable_new",
+      "issue_type": "Unavailable",
+      "line": 1307,
+      "monotonic": 89.433562,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "NATIVE_MAPPING_UNAVAILABLE",
+      "function": "_fence_account",
+      "issue_type": "Unavailable",
+      "line": 674,
+      "monotonic": 89.433597,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "tick",
+      "issue_type": "Unavailable",
+      "line": 1485,
+      "monotonic": 89.433905,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1499,
+      "monotonic": 89.433991,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "SUPERVISOR_UNAVAILABLE",
+      "function": "run",
+      "issue_type": "Unavailable",
+      "line": 1506,
+      "monotonic": 89.434046,
+      "pid": 1083,
+      "thread": "request_or_startup"
+    }
+  ],
+  "issue_type": "RuntimeError",
+  "lab_failure_locations": [
+    {
+      "file": "13ax-broker-diagnosis-lab.py",
+      "function": "exercise",
+      "line": 67
+    },
+    {
+      "file": "13av-bound-worker-xray-lab.py",
+      "function": "exercise",
+      "line": 242
+    },
+    {
+      "file": "13av-bound-worker-xray-lab.py",
+      "function": "portal_call",
+      "line": 205
+    },
+    {
+      "file": "13at-session-systemd-lab.py",
+      "function": "manager",
+      "line": 107
+    }
+  ],
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "unchanged_broker_exception_diagnosis_without_STOP_injection",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13ax-broker-diagnosis-lab.py": "91bf6001e512d40d2682338630722a9a503d546b51b41e00abe9fc3954987af1",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "failed"
+}

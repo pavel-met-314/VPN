@@ -1,0 +1,39 @@
+{
+  "stage": "13ai",
+  "date": "2026-10-12",
+  "scope": "explicit_local_worker_assembly",
+  "source_sha256": {
+    "portal/app/quota_composition.py": "5f767966a51a5df1041cebec27514bde5d093ecb14a8c57e599d011fa971abb3",
+    "portal/tests/test_quota_composition.py": "f37c1e2bbe35061c4072ab30a0d2c4be36922ea821caa93219d7a61a0b8d5fc3"
+  },
+  "checks": {
+    "windows_quota": {
+      "run": 215,
+      "skipped": 11,
+      "ok": true,
+      "excluded": "test_quota_read_integration: missing itsdangerous"
+    },
+    "linux_related": {
+      "run": 65,
+      "skipped": 1,
+      "ok": true
+    },
+    "linux_root_composition": {
+      "run": 9,
+      "skipped": 0,
+      "ok": true
+    }
+  },
+  "initial_failures": [
+    "Linux subprocess PYTHONPATH missing; read integration FastAPI missing",
+    "Windows fixture default Linux socket path; corrected to absolute temp path",
+    "test expectations corrected to existing accepted replay/blocked denial protocol"
+  ],
+  "actual_root_transport": true,
+  "runtime_proof_fixture": "synthetic",
+  "real_broker_xray_composition_accepted": false,
+  "runtime_enable_implemented": false,
+  "production_cutover": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false
+}

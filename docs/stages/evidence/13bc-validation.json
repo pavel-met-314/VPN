@@ -1,0 +1,73 @@
+{
+  "stage": "13bc",
+  "runtime_accepted": false,
+  "production_changes": false,
+  "linux_tests": {
+    "count": 108,
+    "result": "OK",
+    "seconds": 14.738
+  },
+  "windows_ast": "OK",
+  "unit_inventory": "empty",
+  "runs": [
+    {
+      "evidence": "13bc-final-repeat-1.json",
+      "sha256": "757402161fa796c0e7860b23d2a6b20ad2a29faf8a88585bcafa7510af4d8bdb",
+      "checks": 23,
+      "all_true": true,
+      "age_ms": 9216,
+      "clean_stop": true
+    },
+    {
+      "evidence": "13bc-final-repeat-2.json",
+      "sha256": "68a3f93ee499eab3968410eed7593acc2b7595e43b3d18eec2688895d2be60c4",
+      "checks": 26,
+      "all_true": true,
+      "age_ms": 9203,
+      "clean_stop": true
+    },
+    {
+      "evidence": "13bc-final-repeat-3.json",
+      "sha256": "ca512ff3d2e6fbf6efaf47ccd5d34c8c3f7a06e64b7a85fffad23ecfbcbe9258",
+      "checks": 23,
+      "all_true": true,
+      "age_ms": 9195,
+      "clean_stop": true
+    },
+    {
+      "evidence": "13bc-final-repeat-4.json",
+      "sha256": "b5c2c9456faf3ead2f4c40c861ff3a32ae1e97f13d20ff624fadb667c88a990b",
+      "checks": 26,
+      "all_true": true,
+      "age_ms": 9236,
+      "clean_stop": true
+    },
+    {
+      "evidence": "13bc-final-repeat-5.json",
+      "sha256": "23d63ccf8451a49bdcda8a69e37cef789173b36a339e9ee8c823fc8586abb038",
+      "checks": 23,
+      "all_true": true,
+      "age_ms": 9226,
+      "clean_stop": true
+    },
+    {
+      "evidence": "13bc-final-repeat-6.json",
+      "sha256": "237604b2f7c7ed020a9d3e9b39f5b0bcb3f4cff75ca452aa4f3bd9fec881fa00",
+      "checks": 26,
+      "all_true": true,
+      "age_ms": 9212,
+      "clean_stop": true
+    }
+  ],
+  "negative_control": {
+    "evidence": "13bc-shutdown-race-proof.json",
+    "sha256": "1e62a53f93276d428e1c2be4025b95a07407b0c31d96200931a2657a0656ae61",
+    "checks": 23,
+    "all_true": true,
+    "expected_error": "SUPERVISOR_UNAVAILABLE"
+  },
+  "unresolved": [
+    "Historical 13bb supervisor failure lacks original trace",
+    "Preliminary 13bc early fence at 5536 ms not reproduced; no reason captured"
+  ]
+}

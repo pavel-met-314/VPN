@@ -1,0 +1,36 @@
+{
+  "stage": "13ap",
+  "date": "2026-10-12",
+  "scope": "explicit_staged_system_expiry_caller",
+  "sha256": {
+    "portal/app/quota_entry.py": "447b0b7cfc343ac7cdf887f2208615d10d51e9f899611b7e867c37d5c2d91c05",
+    "portal/app/quota_composition.py": "f15f235b6ac1ea6ec4073181cfaded7d6ccb9030b00ff823113225e13cf8e0bc",
+    "portal/app/billing_cron.py": "3e5f7832d22e5e79c93750ca22294bdc63037c75c2159ed38ed1ffe7619fd26c",
+    "portal/tests/test_quota_expiry_caller.py": "6663bb68501af4bd29df581601a65d3752c3cef5ffe891a5a81e0d9cca7e326e"
+  },
+  "windows_related": {
+    "skipped": 2,
+    "run": 56,
+    "ok": true
+  },
+  "linux_related": {
+    "skipped": 0,
+    "run": 47,
+    "ok": true
+  },
+  "new_synthetic_checks": 13,
+  "lost_response_stable_id": true,
+  "worker_rechecks_current_expiry": true,
+  "socket_io_holds_gate": false,
+  "expiry_financial_receipt_created": false,
+  "cron_requires_bot_token_for_system_dispatch": false,
+  "legacy_fallback": false,
+  "runtime_proof_in_tests": "synthetic",
+  "production_authority_accepted": false,
+  "config_enable_accepted": false,
+  "vps_modified": false,
+  "canonical_memory_modified": false,
+  "broker_sha256": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+  "lease_seconds": 15,
+  "early_guard_seconds": 6
+}

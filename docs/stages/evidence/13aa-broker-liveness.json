@@ -1,0 +1,27 @@
+{
+  "account_count": 10,
+  "attempts_per_slow_account": [
+    2,
+    2
+  ],
+  "checks": {
+    "all_logical_fences_persisted": true,
+    "healthy_accounts_disabled": true,
+    "healthy_accounts_fenced": true,
+    "slow_accounts_attempted_twice": true,
+    "slow_accounts_unavailable": true
+  },
+  "first_healthy_disable_delay_seconds": 16.124,
+  "first_healthy_within_15_seconds": false,
+  "limitation": "Injected runtime/source; no Xray API, root service or VPS acceptance",
+  "lock_budget_met": false,
+  "lock_error": "DEADLINE",
+  "lock_requested_budget_seconds": 0.1,
+  "lock_response_seconds": 2.0,
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "isolated_local_unprivileged_fault_injection",
+  "slow_account_count": 2,
+  "status": "acceptance_blocked",
+  "tick_seconds": 16.249
+}

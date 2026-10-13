@@ -1,0 +1,115 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "checks": {
+    "actual_nonroot_collector_ready": true,
+    "both_existing_streams_survive": true,
+    "both_memberships_present_before_guard": true,
+    "both_new_connections_work_before_loss": true,
+    "both_new_vless_connections_denied": true,
+    "broker_clean_stop": true,
+    "cancelled_rpc_child_exit_observed": false,
+    "cold_start_fences_actual_memberships": true,
+    "cold_start_has_no_restored_lease": true,
+    "collector_sigkill_reaped": true,
+    "disposable_service_stop_succeeded": true,
+    "echo_thread_reaped": true,
+    "expected_supervisor_unavailable_reproduced": false,
+    "fence_failure_propagation_observed": true,
+    "fixture_api_add_succeeded": true,
+    "manager_fd3_root_broker": true,
+    "proof_not_completed_at_stop": true,
+    "real_observation_published_and_reconciled": true,
+    "real_post_removal_cli_paused": true,
+    "real_worker_request_and_root_peer": true,
+    "temporary_runtime_tree_removed": true,
+    "temporary_state_removed": true,
+    "test_units_stopped": false,
+    "xray_and_native_writer_reaped": true
+  },
+  "recovery": {
+    "diagnostics": [
+      {
+        "kind": "post_removal_cli_paused",
+        "monotonic": 14.286269411,
+        "pid": 779
+      },
+      {
+        "code": "COMMAND_FAILED",
+        "function": "bounded_command",
+        "kind": "unavailable",
+        "monotonic": 14.296721482
+      },
+      {
+        "code": "COMMAND_FAILED",
+        "function": "_call",
+        "kind": "unavailable",
+        "monotonic": 14.296819857
+      },
+      {
+        "code": "COMMAND_FAILED",
+        "function": "users",
+        "kind": "unavailable",
+        "monotonic": 14.296850605
+      },
+      {
+        "code": "COMMAND_FAILED",
+        "function": "_memberships",
+        "kind": "unavailable",
+        "monotonic": 14.296874419
+      },
+      {
+        "code": "COMMAND_FAILED",
+        "function": "disable_new",
+        "kind": "unavailable",
+        "monotonic": 14.29689682
+      },
+      {
+        "code": "COMMAND_FAILED",
+        "function": "_fence_account",
+        "kind": "unavailable",
+        "monotonic": 14.296915737
+      },
+      {
+        "kind": "fence_unavailable",
+        "monotonic": 14.390288587
+      },
+      {
+        "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+        "function": "tick",
+        "kind": "unavailable",
+        "monotonic": 14.390359696
+      },
+      {
+        "code": "FENCE_ENFORCEMENT_UNAVAILABLE",
+        "function": "fences",
+        "kind": "unavailable",
+        "monotonic": 14.390389263
+      }
+    ],
+    "existing_sessions_terminated": false,
+    "expected_negative_probe": {
+      "checks": {
+        "broker_clean_stop": true,
+        "cold_start_fences_actual_memberships": true,
+        "cold_start_has_no_restored_lease": true,
+        "manager_fd3_root_broker": true
+      }
+    },
+    "observation_age_at_stop_ms": 9133,
+    "production_failure_cause_proven": false,
+    "runtime_enable_implemented": false
+  },
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "real_membership_repeatability_and_expected_shutdown_cancellation",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13bc-membership-repeatability-lab.py": "eff0049353ad46eef8eb24416736fb67588bfa5f81ace968e958c9a04c740333",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "6087a60fa37376f1417b1a52ef6e59f25f7c47955bfda43d63c2b0c479bf6077",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "failed"
+}

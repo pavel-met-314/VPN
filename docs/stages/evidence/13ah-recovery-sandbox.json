@@ -1,0 +1,74 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "checks": {
+    "both_existing_streams_survive": true,
+    "both_new_vless_connections_denied": true,
+    "cold_fence_runtime_verified": true,
+    "cold_start_never_restores_lease": true,
+    "echo_thread_reaped": true,
+    "external_reload_reintroduces_fixture_users": true,
+    "late_fresh_reconcile_verified": true,
+    "late_reconcile_clears_only_logical_fence": true,
+    "native_disabled_policy": true,
+    "native_reload_keeps_memberships_absent": true,
+    "new_complete_observation_published": true,
+    "old_observation_rejected": true,
+    "publication_alone_keeps_fence": true,
+    "real_worker_request_and_root_peer": true,
+    "restart_2_cold_fence": true,
+    "restart_2_new_connections_denied": true,
+    "restart_2_old_observation_rejected": true,
+    "restart_3_cold_fence": true,
+    "restart_3_new_connections_denied": true,
+    "restart_3_old_observation_rejected": true,
+    "startup_fence_active": true,
+    "supervisor_clean_stop": true,
+    "temporary_runtime_tree_removed": true,
+    "temporary_state_removed": true,
+    "test_units_stopped": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "recovery": {
+    "completed_before_final_stop": [
+      {
+        "checks": {
+          "cold_fence_runtime_verified": true,
+          "cold_start_never_restores_lease": true,
+          "fresh_publish_preserves_fence": true,
+          "initial_complete_observation_reconciled": true,
+          "native_disabled_policy": true,
+          "reconcile_does_not_enable_runtime": true,
+          "startup_fence_active": true,
+          "supervisor_clean_stop": true
+        },
+        "phase": 1
+      },
+      {
+        "checks": {
+          "cold_fence_runtime_verified": true,
+          "cold_start_never_restores_lease": true,
+          "native_disabled_policy": true,
+          "old_observation_rejected": true,
+          "startup_fence_active": true,
+          "supervisor_clean_stop": true
+        },
+        "phase": 2
+      }
+    ],
+    "native_generator": "fixture_disabled_policy_only",
+    "runtime_enable_implemented": false
+  },
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "real_xray_sandbox_native_fixture_reload_real_ledger_reconciliation",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "ea2adc02054f6e7d2bca02c2456ee8bfa1378c673cb8d4f7c41f33eccaec3ee3",
+    "scripts/13ah-broker-recovery-lab.py": "ccf29df603a4fb67df5cbb023c5de8d862f79f96901cca190ac1b8f0e5f14886",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "c2a5cbdd104167989d2c0b5743e76d24fdd8d196a202e46ac56f6847b161434f",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "local_xray_sandbox_checks_passed"
+}

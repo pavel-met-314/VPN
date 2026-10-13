@@ -1,0 +1,294 @@
+{
+  "binary_sha256": "402c34d5d537a48c858d6d227c1e660eda8bf8abe9d1258d54faa66b8b263b78",
+  "broker_phase_before_cleanup": null,
+  "checks": {
+    "actual_worker_credentials_and_fd3": true,
+    "both_existing_streams_survive": true,
+    "both_new_vless_connections_denied": true,
+    "bound_session_fd3_durable_accept": true,
+    "composed_collector_commits_real_counters": true,
+    "portal_session_reads_actual_wal": true,
+    "real_worker_request_and_root_peer": true,
+    "session_fixture_tree_removed": true,
+    "temporary_state_removed": true,
+    "xray_and_native_writer_reaped": true
+  },
+  "diagnostic_exceptions": [
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 63.625698,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 63.626018,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 63.62607,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 64.087273,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 64.087433,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 64.087473,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 65.229235,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 65.229476,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 65.22952,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 65.771212,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 65.771341,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 65.77138,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 66.892339,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 66.892464,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 66.892504,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 68.016189,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 68.016324,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 68.016374,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 69.137285,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 69.137488,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 69.137545,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 70.314392,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 70.314548,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 70.314612,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "_locked",
+      "issue_type": "Unavailable",
+      "line": 334,
+      "monotonic": 70.832301,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "publish_observation",
+      "issue_type": "Unavailable",
+      "line": 496,
+      "monotonic": 70.832591,
+      "pid": 455,
+      "thread": "request_or_startup"
+    },
+    {
+      "code": "FENCE_IN_PROGRESS",
+      "function": "handle",
+      "issue_type": "Unavailable",
+      "line": 727,
+      "monotonic": 70.832679,
+      "pid": 455,
+      "thread": "request_or_startup"
+    }
+  ],
+  "initial_native_journal_mode": "wal",
+  "issue_type": "RuntimeError",
+  "lab_failure_locations": [
+    {
+      "file": "13ax-broker-diagnosis-lab.py",
+      "function": "exercise",
+      "line": 121
+    },
+    {
+      "file": "13av-bound-worker-xray-lab.py",
+      "function": "exercise",
+      "line": 229
+    },
+    {
+      "file": "13at-session-systemd-lab.py",
+      "function": "wait_until",
+      "line": 117
+    }
+  ],
+  "native_wal_keepalive_control": false,
+  "runtime_accepted": false,
+  "schema_version": 1,
+  "scope": "unchanged_broker_exception_diagnosis_without_STOP_injection",
+  "source_sha256": {
+    "scripts/13ae-broker-root-boundary-lab.py": "eb918b346a7085f9efc55d42435805f295f51f066926f4c85c53c00f998108b0",
+    "scripts/13af-broker-systemd-lab.py": "4f967fe653c4ac13005c0e6c3d8aba9f975445c6d8348d6ba51dde2021bf9c5c",
+    "scripts/13ag-broker-xray-sandbox-lab.py": "f6f01bfd551028525c5ae17029da3f142523c8b5a1549c74d5f481382850fd8d",
+    "scripts/13ax-broker-diagnosis-lab.py": "8e016fe69d8fea770f45b22765368c30d066b5e75ea6f06e2895f73d02f5d3bc",
+    "scripts/13z-broker-linux-lab.py": "798a15832d4a2638cd76725c4df24a91fb4161411153e3c3158c8bc94aa9b172",
+    "scripts/family-quota-broker": "c26bdff9b98f76628f04dc956804a0e4578f8ab65232aeaaa9b0b526af7f7bdb",
+    "scripts/systemd/family-quota-broker.service": "28c45d2570a1b8da093a39defb1b18c0eafe7862cfa1de49229b7ed63dbc2572"
+  },
+  "status": "failed"
+}
