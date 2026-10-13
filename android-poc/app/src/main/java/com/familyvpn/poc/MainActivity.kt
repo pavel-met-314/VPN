@@ -1,6 +1,7 @@
 package com.familyvpn.poc
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -41,12 +42,17 @@ class MainActivity : Activity() {
     private lateinit var passwordField: EditText
     private lateinit var loginStateView: TextView
     private lateinit var pingButton: Button
+    private lateinit var connectionButton: Button
+    private lateinit var activeConnectionView: TextView
+    private lateinit var reconnectButton: Button
+    private lateinit var syncButton: Button
     private lateinit var connectButton: Button
     private lateinit var signInButton: Button
     private lateinit var signOutButton: Button
     private val importRequest = 1001
     private val vpnRequest = 1002
     private var appearance = ""
+    private var connectionDialog: AlertDialog? = null
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) = refresh()
     }
@@ -56,7 +62,8 @@ class MainActivity : Activity() {
         render()
         portalUrlField.setText(savedInstanceState?.getString("portal")
             ?: runCatching { SecureClientStore.load(this)?.portalUrl }.getOrNull())
-        usernameField.setText(savedInstanceState?.getString("username"))
+        usernameField.setText(savedInstanceState?.getString("username")
+            ?: runCatching { SecureClientStore.load(this)?.username }.getOrNull())
         if (ClientOperations.initialized.compareAndSet(false, true)) syncSavedProfile()
     }
 
@@ -132,6 +139,12 @@ class MainActivity : Activity() {
         profileCard.addView(profileRow, ui.params(12))
         stateView = ui.text("", 16f, true).apply { setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10)); background = ui.shape() }
         profileCard.addView(stateView, ui.params())
+        connectionButton = ui.button("") { chooseConnection() }
+        profileCard.addView(connectionButton, ui.params())
+        activeConnectionView = ui.text("", 14f).apply { setTextColor(ui.secondary) }
+        profileCard.addView(activeConnectionView, ui.params())
+        syncButton = ui.button(ui.s(R.string.refresh_connections), icon = R.drawable.ic_refresh) { syncSavedProfile() }
+        profileCard.addView(syncButton, ui.params())
         pingButton = ui.button("—", icon = R.drawable.ic_refresh) { PingMonitor.refresh(this) }
         val pingRow = ui.line()
         pingRow.addView(ui.text(ui.s(R.string.ping)), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -142,6 +155,8 @@ class MainActivity : Activity() {
         controls.addView(ui.button(ui.s(R.string.import_json), icon = R.drawable.ic_profile) { importProfile() }, ui.params())
         connectButton = ui.button(ui.s(R.string.connect), primary = true, icon = R.drawable.ic_link) { validateAndConnect() }
         controls.addView(connectButton, ui.params())
+        reconnectButton = ui.button(ui.s(R.string.reconnect), icon = R.drawable.ic_refresh) { reconnect() }
+        controls.addView(reconnectButton, ui.params())
         controls.addView(ui.button(ui.s(R.string.disconnect), danger = true, icon = R.drawable.ic_disconnect) { disconnect() }, ui.params())
         if (BuildConfig.DEBUG) controls.addView(ui.text(ui.s(R.string.test_version), 12f).apply { setTextColor(ui.secondary) }, ui.params())
         refresh()
@@ -162,6 +177,7 @@ class MainActivity : Activity() {
         UpdateScheduler.onOpen(this)
     }
     override fun onStop() { unregisterReceiver(stateReceiver); super.onStop() }
+    override fun onDestroy() { connectionDialog?.dismiss(); connectionDialog = null; super.onDestroy() }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); render() }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("portal", portalUrlField.text.toString()); outState.putString("username", usernameField.text.toString())
@@ -184,7 +200,7 @@ class MainActivity : Activity() {
                 output.toString("UTF-8")
             }
             SingBoxRuntime.ensureSetup(this)
-            Libbox.checkConfig(ReferenceConfig.prepare(text))
+            Libbox.checkConfig(RuntimeConfig.prepare(this, ReferenceConfig.prepare(text)))
             profileFile().writeText(text)
             R.string.local_profile
         }
@@ -201,23 +217,42 @@ class MainActivity : Activity() {
     private fun validateAndConnect() {
         if (ClientOperations.busy.get() || FamilyVpnService.running) return
         if (!hasProfile()) { toast(R.string.no_profile); return }
-        if (!ClientOperations.busy.compareAndSet(false, true)) return
-        PocState.set(this, "VALIDATING")
-        Thread {
-            val result = runCatching { SingBoxRuntime.ensureSetup(this); Libbox.checkConfig(RuntimeConfig.build(this)) }
-            ClientOperations.busy.set(false)
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                if (result.isFailure) {
-                    PocState.set(this, "FAILED", if (result.exceptionOrNull() is BypassConflict) "BYPASS_CONFLICT" else "CONFIG_REJECTED")
-                } else {
-                    val permission = VpnService.prepare(this)
-                    if (permission != null) startActivityForResult(permission, vpnRequest) else connect()
-                }
-                refresh()
-            }
-        }.start()
+        val permission = VpnService.prepare(this)
+        if (permission != null) startActivityForResult(permission, vpnRequest) else connect()
     }
+    private fun reconnect() {
+        if (ClientOperations.busy.get() || !FamilyVpnService.running) return
+        PocState.set(this, "CONNECTING")
+        startService(Intent(this, FamilyVpnService::class.java).setAction(FamilyVpnService.ACTION_RECONNECT))
+    }
+    private fun chooseConnection() {
+        val saved = runCatching { SecureClientStore.load(this) }.getOrNull() ?: return
+        val entries = ManagedProfiles.entries(saved)
+        val labels = entries.map { entry ->
+            val role = connectionName(entry.getString("connection_id"))
+            val status = when (entry.getString("status")) {
+                "disabled" -> ui.s(R.string.connection_disabled)
+                "unavailable" -> ui.s(R.string.connection_cached)
+                else -> ""
+            }
+            if (status.isEmpty()) role else "$role · $status"
+        }.toTypedArray()
+        connectionDialog = AlertDialog.Builder(this, if (ui.dark) android.R.style.Theme_Material_Dialog_Alert
+            else android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(ui.s(R.string.choose_connection))
+            .setSingleChoiceItems(labels, entries.indexOfFirst { it.getString("connection_id") == saved.selectedConnectionId }) { dialog, which ->
+                runCatching { SecureClientStore.update(this) { current ->
+                    check(ManagedProfiles.owner(current) == ManagedProfiles.owner(saved))
+                    ManagedProfiles.select(current, entries[which].getString("connection_id"))
+                } }.onFailure { toast(R.string.connection_unavailable) }
+                dialog.dismiss(); refresh()
+            }.setNegativeButton(ui.s(R.string.cancel), null).show()
+    }
+    private fun connectionName(role: String?) = ui.s(when (role) {
+        "primary" -> R.string.connection_primary
+        "reserve" -> R.string.connection_reserve
+        else -> R.string.local_profile
+    })
+
     private fun connect() {
         PocState.set(this, "CONNECTING")
         val intent = Intent(this, FamilyVpnService::class.java).setAction(FamilyVpnService.ACTION_CONNECT)
@@ -231,7 +266,7 @@ class MainActivity : Activity() {
         if (!ClientOperations.busy.compareAndSet(false, true)) return
         ClientOperations.message = message; ClientOperations.error = null; refresh()
         Thread {
-            val result = runCatching(action)
+            val result = runCatching { synchronized(ClientSessionCoordinator.lock) { action() } }
             ClientOperations.message = result.getOrDefault(R.string.operation_failed)
             ClientOperations.error = result.exceptionOrNull()
             ClientOperations.busy.set(false)
@@ -247,55 +282,97 @@ class MainActivity : Activity() {
         val address = portalUrlField.text.toString().trim()
         val username = usernameField.text.toString().trim()
         val password = passwordField.text.toString(); passwordField.text.clear()
-        operation(R.string.signing_in, successNotice = R.string.profile_added) {
+        operation(R.string.signing_in) {
             val api = ClientApi(address)
+            val previous = SecureClientStore.load(this)
             val tokens = api.login(username, password)
             val access = tokens.getString("access_token")
-            val profile = try { api.profile(access) } catch (error: Exception) { runCatching { api.logout(access) }; throw error }
-            SingBoxRuntime.ensureSetup(this); Libbox.checkConfig(ClientProfile.buildConfig(profile))
-            SecureClientStore.save(this, SavedClient(api.baseUrl, tokens.getString("refresh_token"), profile))
-            R.string.profile_ready
+            val candidate = try {
+                val response = validateProfiles(api.profiles(access))
+                ManagedProfiles.merge(previous, response, api.baseUrl,
+                    tokens.getString("refresh_token"), username).copy(pendingRequestId = null, authRequired = false)
+            } catch (error: Exception) {
+                ManagedProfiles.restoreSession(previous, api.baseUrl, username,
+                    tokens.getString("refresh_token"), error)
+                    ?: run { runCatching { api.logout(access) }; throw error }
+            }
+            SecureClientStore.save(this, candidate)
+            ClientSessionCoordinator.requireLogin(this, false)
+            ClientSessionCoordinator.forgetAccess()
+            stopRevokedRuntime(candidate)
+            DiagnosticUploader.accountReady(this)
+            if (candidate.accessDenied) R.string.connection_disabled
+                else if (previous != null && ManagedProfiles.owner(candidate) == ManagedProfiles.owner(previous)) R.string.session_restored
+                else R.string.profile_ready
         }
+    }
+    private fun validateProfiles(response: ProfileSetResponse): ProfileSetResponse {
+        val copy = org.json.JSONObject(response.value.toString())
+        val entries = copy.getJSONArray("connections")
+        SingBoxRuntime.ensureSetup(this)
+        for (index in 0 until entries.length()) {
+            val entry = entries.getJSONObject(index)
+            if (entry.getString("status") != "available") continue
+            val source = ClientProfile.buildConfig(entry.getJSONObject("profile"))
+            try { Libbox.checkConfig(RuntimeConfig.prepare(this, source)) }
+            catch (_: Exception) { entry.put("status", "unavailable").put("profile", org.json.JSONObject.NULL) }
+        }
+        return ProfileSetResponse(copy, response.legacy)
+    }
+    private fun stopRevokedRuntime(saved: SavedClient) {
+        val active = FamilyVpnService.activeConnection ?: return
+        if (active.owner != ManagedProfiles.owner(saved)) return
+        val entry = ManagedProfiles.entries(saved).firstOrNull { it.getString("connection_id") == active.connectionId }
+        if (saved.accessDenied || entry?.getString("status") == "disabled") disconnect()
     }
     private fun syncSavedProfile() {
         if (!runCatching { SecureClientStore.load(this) != null }.getOrDefault(false)) return
         operation(R.string.syncing) {
             val saved = SecureClientStore.load(this) ?: return@operation R.string.no_profile
+            if (ClientSessionCoordinator.requiresLogin(this)) return@operation R.string.sign_in_again
             try {
                 val api = ClientApi(saved.portalUrl)
-                val tokens = api.refresh(saved.refreshToken)
-                val rotated = saved.copy(refreshToken = tokens.getString("refresh_token"))
-                SecureClientStore.save(this, rotated)
-                val profile = api.profile(tokens.getString("access_token"))
-                SingBoxRuntime.ensureSetup(this); Libbox.checkConfig(ClientProfile.buildConfig(profile))
-                SecureClientStore.save(this, rotated.copy(profile = profile))
+                val response = ClientSessionCoordinator.authorized(this, api) { api.profiles(it) }
+                val validated = validateProfiles(response)
+                val candidate = SecureClientStore.update(this) { current ->
+                    check(ManagedProfiles.owner(current) == ManagedProfiles.owner(saved))
+                    ManagedProfiles.merge(current, validated, current.portalUrl, current.refreshToken, current.username)
+                }
+                stopRevokedRuntime(candidate)
+                DiagnosticUploader.accountReady(this)
                 R.string.profile_updated
             } catch (error: ClientApiException) {
-                if (error.status == 401 || error.code == "VPN_ACCESS_DENIED") {
-                    SecureClientStore.clear(this); disconnect(); R.string.sign_in_again
+                if (error.code == "VPN_ACCESS_DENIED") {
+                    val denied = SecureClientStore.update(this) { it.copy(accessDenied = true) }
+                    stopRevokedRuntime(denied); R.string.connection_disabled
+                } else if (error.code == "AUTH_REQUIRED") {
+                    ClientSessionCoordinator.requireLogin(this, true); R.string.sign_in_again
                 } else R.string.saved_profile
             } catch (_: Exception) { R.string.saved_profile }
         }
     }
     private fun signOut() = operation(R.string.signing_out) {
         val saved = SecureClientStore.load(this)
-        if (saved != null) {
+        if (saved != null && !ClientSessionCoordinator.requiresLogin(this)) {
             val api = ClientApi(saved.portalUrl)
             try {
-                val tokens = api.refresh(saved.refreshToken)
-                SecureClientStore.save(this, saved.copy(refreshToken = tokens.getString("refresh_token")))
-                api.logout(tokens.getString("access_token"))
+                ClientSessionCoordinator.authorized(this, api) { api.logout(it) }
             } catch (error: ClientApiException) { if (error.status != 401) throw error }
             SecureClientStore.clear(this)
         }
+        if (ClientSessionCoordinator.requiresLogin(this)) SecureClientStore.clear(this)
+        ClientSessionCoordinator.requireLogin(this, false)
+        ClientSessionCoordinator.forgetAccess()
         disconnect(); R.string.signed_out
     }
     private fun safeError(error: Throwable?): String = ui.s(when (error) {
+        is DomainBypassUnsupported -> R.string.domain_unsupported
         is BypassConflict -> R.string.bypass_conflict
         is ClientApiException -> when (error.code) {
             "INVALID_CREDENTIALS" -> R.string.credentials_error
             "AUTH_REQUIRED", "VPN_ACCESS_DENIED" -> R.string.sign_in_again
             "RATE_LIMITED" -> R.string.rate_limit
+            "BACKEND_UPDATE_REQUIRED" -> R.string.backend_update_required
             else -> R.string.network_error
         }
         is IllegalArgumentException -> R.string.url_error
@@ -312,11 +389,22 @@ class MainActivity : Activity() {
         stateView.text = if (FamilyVpnService.running) ui.s(if (PingMonitor.state == "READY") R.string.connected else R.string.core_running)
             else ui.s(when (state) { "CONNECTING" -> R.string.connecting; "VALIDATING" -> R.string.validating; "STOPPING" -> R.string.stopping; "FAILED" -> R.string.vpn_failed; else -> R.string.disconnected })
         if (error == "BYPASS_CONFLICT") stateView.text = ui.s(R.string.bypass_conflict)
+        if (error == "CONNECTION_DISABLED") stateView.text = ui.s(R.string.connection_disabled)
+        if (error == "CONNECTION_UNAVAILABLE" || error == "CONFIG_REJECTED") stateView.text = ui.s(R.string.connection_unavailable)
         stateView.setTextColor(if (FamilyVpnService.running && PingMonitor.state == "READY") ui.success else if (state == "FAILED") ui.error else ui.secondary)
         pingButton.text = when (PingMonitor.state) { "READY" -> ui.s(R.string.ping_ms, PingMonitor.milliseconds ?: 0L); "BUSY" -> ui.s(R.string.ping_busy); "UNAVAILABLE" -> ui.s(R.string.ping_unavailable); else -> "—" }
         pingButton.isEnabled = FamilyVpnService.running && PingMonitor.state != "BUSY"
         val busy = ClientOperations.busy.get()
+        connectionButton.visibility = if (saved == null) android.view.View.GONE else android.view.View.VISIBLE
+        connectionButton.text = ui.s(R.string.selected_connection, connectionName(saved?.selectedConnectionId))
+        connectionButton.isEnabled = !busy
+        activeConnectionView.text = ui.s(R.string.active_connection,
+            if (FamilyVpnService.running) connectionName(FamilyVpnService.activeConnection?.connectionId) else ui.s(R.string.disconnected))
+        reconnectButton.isEnabled = !busy && FamilyVpnService.running && state !in setOf("CONNECTING", "STOPPING")
+        syncButton.visibility = if (saved == null) android.view.View.GONE else android.view.View.VISIBLE
+        syncButton.isEnabled = !busy
         signInButton.isEnabled = !busy; signOutButton.isEnabled = !busy
+        signInButton.text = ui.s(if (saved != null && ClientSessionCoordinator.requiresLogin(this)) R.string.restore_session else R.string.sign_in)
         connectButton.isEnabled = !busy && !FamilyVpnService.running && state !in setOf("VALIDATING", "CONNECTING", "STOPPING")
     }
     private fun toast(id: Int) = android.widget.Toast.makeText(this, ui.s(id), android.widget.Toast.LENGTH_LONG).show()

@@ -33,6 +33,11 @@
 
         <activity android:name=".SettingsActivity" android:exported="false"
             android:configChanges="uiMode|locale|layoutDirection" />
+        <activity android:name=".LogsActivity" android:exported="false" />
+        <service android:name=".DiagnosticJobService" android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".ClientSessionJobService" android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".UpdateJobService" android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".InstallResultReceiver" android:exported="false" />

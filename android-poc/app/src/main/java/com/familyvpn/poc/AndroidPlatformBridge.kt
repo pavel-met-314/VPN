@@ -65,6 +65,7 @@ internal class AndroidPlatformBridge(private val service: FamilyVpnService) : Pl
             override fun onLost(network: Network) {
                 if (network != physicalNetwork) return
                 physicalNetwork = null
+                ConnectionDiagnostics.physicalNetwork = null
                 connectivity.allNetworks.forEach { candidate ->
                     if (candidate != network) publish(candidate)
                 }
@@ -78,6 +79,7 @@ internal class AndroidPlatformBridge(private val service: FamilyVpnService) : Pl
                 val name = connectivity.getLinkProperties(network)?.interfaceName ?: return
                 val index = NetworkInterface.getByName(name)?.index ?: return
                 physicalNetwork = network
+                ConnectionDiagnostics.physicalNetwork = network
                 listener.updateDefaultInterface(
                     name, index,
                     !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
@@ -98,6 +100,7 @@ internal class AndroidPlatformBridge(private val service: FamilyVpnService) : Pl
         callback?.let { connectivity.unregisterNetworkCallback(it) }
         callback = null
         physicalNetwork = null
+        ConnectionDiagnostics.physicalNetwork = null
     }
 
     override fun getInterfaces(): NetworkInterfaceIterator {

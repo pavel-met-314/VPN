@@ -11,8 +11,8 @@ android {
         applicationId = "com.familyvpn.android"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.1.0.5"
+        versionCode = 10
+        versionName = "0.1.0.9"
         testInstrumentationRunner = "com.familyvpn.poc.ClientSmokeInstrumentation"
     }
 
@@ -42,6 +42,8 @@ android {
 }
 
 dependencies {
-    implementation(files("libs/libbox.aar"))
+    releaseImplementation(files("libs/libbox.aar"))
+    // Optional native emulator build; the signed release always uses the pinned ARM64 artifact.
+    debugImplementation(files(providers.gradleProperty("qaLibbox").getOrElse("libs/libbox.aar")))
     testImplementation("junit:junit:4.13.2")
 }

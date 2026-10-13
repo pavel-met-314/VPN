@@ -46,7 +46,14 @@ class SettingsActivity : Activity() {
     private lateinit var applyButton: Button
     private lateinit var scroll: ScrollView
     private lateinit var updateCard: LinearLayout
+    private lateinit var domainResult: TextView
+    private lateinit var domainAdd: Button
+    private lateinit var domainList: LinearLayout
     private val selected = mutableSetOf<String>()
+    private val domains = mutableSetOf<String>()
+    private var subdomains = true
+    private var bypassTab = "apps"
+    private var domainQuery = ""
     private var apps = emptyList<InstalledApp>()
     private var appsLoaded = false
     private var showSystem = false
@@ -63,6 +70,10 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         selected.addAll(savedInstanceState?.getStringArrayList("selected") ?: AppPreferences.exclusions(this))
+        domains.addAll(savedInstanceState?.getStringArrayList("domains") ?: AppPreferences.bypass(this).domains)
+        subdomains = savedInstanceState?.getBoolean("subdomains") ?: AppPreferences.bypass(this).includeSubdomains
+        bypassTab = savedInstanceState?.getString("bypass_tab") ?: "apps"
+        domainQuery = savedInstanceState?.getString("domain_query") ?: ""
         showSystem = savedInstanceState?.getBoolean("system") ?: false
         search = savedInstanceState?.getString("search") ?: ""
         render()
@@ -120,6 +131,11 @@ class SettingsActivity : Activity() {
         updateCard.addView(ui.text(ui.s(R.string.notifications_help), 12f).apply { setTextColor(ui.secondary) }, ui.params())
         val bypass = ui.card(layout)
         heading(bypass, R.string.app_traversal, R.string.bypass_help)
+        choices(bypass, listOf("apps" to R.string.bypass_apps, "domains" to R.string.bypass_domains), bypassTab) {
+            bypassTab = it; render()
+        }
+        val appContent = ui.column().apply { visibility = if (bypassTab == "apps") View.VISIBLE else View.GONE }
+        bypass.addView(appContent, ui.params())
         val searchField = ui.input(ui.s(R.string.search_apps), InputType.TYPE_CLASS_TEXT, R.drawable.ic_user)
         searchField.setText(search)
         searchField.addTextChangedListener(object : TextWatcher {
@@ -127,17 +143,42 @@ class SettingsActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { search = s.toString(); renderApps() }
             override fun afterTextChanged(s: Editable?) = Unit
         })
-        bypass.addView(searchField, ui.params())
+        appContent.addView(searchField, ui.params())
         @Suppress("DEPRECATION")
         val systemToggle = Switch(ui.context).apply {
             text = ui.s(R.string.show_system); isChecked = showSystem; minHeight = ui.dp(48); setTextColor(ui.foreground)
             setOnCheckedChangeListener { _, checked -> showSystem = checked; renderApps() }
         }
-        bypass.addView(systemToggle, ui.params())
+        appContent.addView(systemToggle, ui.params())
         appsList = ui.column()
-        bypass.addView(appsList, ui.params())
-        bypassStatus = ui.text(if (selected != AppPreferences.exclusions(this)) ui.s(R.string.bypass_pending)
-            else ui.s(R.string.bypass_saved, selected.size), 13f).apply { setTextColor(ui.secondary) }
+        appContent.addView(appsList, ui.params())
+        appContent.addView(ui.text(ui.s(R.string.shared_uid), 12f).apply { setTextColor(ui.secondary) }, ui.params())
+        val domainContent = ui.column().apply { visibility = if (bypassTab == "domains") View.VISIBLE else View.GONE }
+        bypass.addView(domainContent, ui.params())
+        domainContent.addView(ui.text(ui.s(R.string.find_domain), 15f, true), ui.params(8))
+        val domainField = ui.input(ui.s(R.string.domain_input), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, R.drawable.ic_globe)
+        domainField.setText(domainQuery)
+        domainField.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { domainQuery = s.toString(); refreshDomainResult() }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        domainContent.addView(domainField, ui.params())
+        domainResult = ui.text("", 14f)
+        domainContent.addView(domainResult, ui.params(8))
+        domainAdd = ui.button(ui.s(R.string.add_domain), primary = true) {
+            val domain = runCatching { DomainNormalizer.normalize(domainQuery) }.getOrNull()
+            if (domain != null && domains.add(domain)) { renderDomains(); refreshDomainResult(); refreshBypassStatus() }
+        }
+        domainContent.addView(domainAdd, ui.params())
+        domainContent.addView(ui.text(ui.s(R.string.added_domains), 17f, true), ui.params())
+        domainList = ui.column(); domainContent.addView(domainList, ui.params())
+        domainContent.addView(CheckBox(ui.context).apply {
+            text = ui.s(R.string.include_subdomains); isChecked = subdomains; minHeight = ui.dp(48); ui.tint(this)
+            setOnCheckedChangeListener { _, checked -> subdomains = checked; renderDomains(); refreshBypassStatus() }
+        }, ui.params())
+        domainContent.addView(ui.text(ui.s(R.string.domain_help), 12f).apply { setTextColor(ui.secondary) }, ui.params())
+        bypassStatus = ui.text("", 13f).apply { setTextColor(ui.secondary) }
         bypass.addView(bypassStatus, ui.params())
         applyButton = ui.button(ui.s(R.string.apply), primary = true) {
             if (applying) return@button
@@ -149,9 +190,69 @@ class SettingsActivity : Activity() {
         }
         applyButton.isEnabled = !applying
         bypass.addView(applyButton, ui.params())
-        bypass.addView(ui.text(ui.s(R.string.shared_uid), 12f).apply { setTextColor(ui.secondary) }, ui.params())
-        renderApps(); refreshUpdates()
+        layout.removeView(bypass)
+        layout.addView(bypass, layout.indexOfChild(updateCard))
+        val diagnostics = ui.card(layout)
+        heading(diagnostics, R.string.logs, R.string.logs_help)
+        diagnostics.addView(ui.button(ui.s(R.string.open_logs), icon = R.drawable.ic_profile) {
+            startActivity(Intent(this, LogsActivity::class.java))
+        }, ui.params())
+        diagnostics.addView(Switch(ui.context).apply {
+            text = ui.s(R.string.logs_auto_send)
+            isChecked = DiagnosticRepository.autoSend(this@SettingsActivity)
+            ui.tint(this)
+            setOnCheckedChangeListener { _, checked -> DiagnosticRepository.setAutoSend(this@SettingsActivity, checked) }
+        }, ui.params())
+        diagnostics.addView(ui.text(ui.s(R.string.logs_privacy), 13f).apply { setTextColor(ui.secondary) }, ui.params())
+        diagnostics.addView(Switch(ui.context).apply {
+            text = ui.s(R.string.diagnostic_direct)
+            isChecked = ConnectionDiagnostics.directEnabled(this@SettingsActivity)
+            ui.tint(this)
+            setOnCheckedChangeListener { _, checked -> ConnectionDiagnostics.setDirect(this@SettingsActivity, checked) }
+        }, ui.params())
+        renderApps(); renderDomains(); refreshDomainResult(); refreshBypassStatus(); refreshUpdates()
         scroll.post { scroll.scrollTo(0, oldScroll) }
+    }
+
+    private fun draftBypass() = BypassSettings(selected.toSet(), domains.toSet(), subdomains)
+
+    private fun refreshBypassStatus() {
+        if (!::bypassStatus.isInitialized) return
+        bypassStatus.text = if (draftBypass() != AppPreferences.bypass(this)) ui.s(R.string.bypass_pending)
+            else ui.s(R.string.bypass_saved_all, selected.size, domains.size)
+    }
+
+    private fun refreshDomainResult() {
+        if (!::domainResult.isInitialized || !::domainAdd.isInitialized) return
+        val domain = runCatching { DomainNormalizer.normalize(domainQuery) }.getOrNull()
+        domainResult.text = when {
+            domainQuery.isBlank() -> ui.s(R.string.domain_hint)
+            domain == null -> ui.s(R.string.domain_invalid)
+            domain in domains -> ui.s(R.string.domain_duplicate)
+            else -> domain
+        }
+        domainResult.setTextColor(if (domainQuery.isNotBlank() && domain == null) ui.error else ui.secondary)
+        domainAdd.isEnabled = domain != null && domain !in domains
+        domainAdd.alpha = if (domainAdd.isEnabled) 1f else 0.45f
+    }
+
+    private fun renderDomains() {
+        if (!::domainList.isInitialized) return
+        domainList.removeAllViews()
+        if (domains.isEmpty()) domainList.addView(ui.text(ui.s(R.string.domains_empty), 14f), ui.params())
+        for (domain in domains.sorted()) {
+            val row = ui.line().apply { background = ui.shape(radius = 12); setPadding(ui.dp(10), ui.dp(6), ui.dp(6), ui.dp(6)) }
+            row.addView(ImageView(ui.context).apply { setImageResource(R.drawable.ic_globe); setColorFilter(ui.accent) },
+                LinearLayout.LayoutParams(ui.dp(28), ui.dp(28)).apply { rightMargin = ui.dp(10) })
+            val label = ui.column()
+            label.addView(ui.text(domain, 15f), ui.params(2))
+            label.addView(ui.text(ui.s(if (subdomains) R.string.domain_with_subdomains else R.string.domain_exact), 12f).apply { setTextColor(ui.secondary) }, ui.params(0))
+            row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(ui.iconButton(R.drawable.ic_trash, ui.s(R.string.remove_domain, domain)) {
+                domains.remove(domain); renderDomains(); refreshDomainResult(); refreshBypassStatus()
+            })
+            domainList.addView(row, ui.params(6))
+        }
     }
 
     private fun choices(parent: LinearLayout, values: List<Pair<String, Int>>, current: String, action: (String) -> Unit) {
@@ -208,7 +309,7 @@ class SettingsActivity : Activity() {
                 setOnCheckedChangeListener { _, checked ->
                     val group = apps.filter { it.uid == app.uid }.map { it.packageName }
                     if (checked) selected.addAll(group) else selected.removeAll(group.toSet())
-                    bypassStatus.text = ui.s(R.string.bypass_pending)
+                    refreshBypassStatus()
                     appsList.post { renderApps() }
                 }
             }
@@ -219,22 +320,24 @@ class SettingsActivity : Activity() {
     }
     private fun applyBypass() {
         applying = true; applyButton.isEnabled = false
-        val snapshot = selected.toSet()
+        val snapshot = draftBypass()
         Thread {
             val result = runCatching {
-                val hasProfile = SecureClientStore.load(this) != null || java.io.File(filesDir, "reference-profile.json").isFile
-                if (hasProfile) { SingBoxRuntime.ensureSetup(this); Libbox.checkConfig(RuntimeConfig.build(this, snapshot)) }
-                AppPreferences.setExclusions(this, snapshot)
-                if (FamilyVpnService.running) startService(Intent(this, FamilyVpnService::class.java).setAction(FamilyVpnService.ACTION_RECONNECT))
+                SingBoxRuntime.ensureSetup(this)
+                Libbox.checkConfig(RuntimeConfig.forValidation(this, snapshot))
+                AppPreferences.setBypass(this, snapshot)
+                if (FamilyVpnService.running) startService(Intent(this, FamilyVpnService::class.java).setAction(FamilyVpnService.ACTION_APPLY_SETTINGS))
             }
+            PocDiagnostics.record(this, if (result.isSuccess) "BYPASS_APPLIED" else "BYPASS_REJECTED", if (result.isSuccess) "OK" else "CONFIG_REJECTED")
             runOnUiThread {
                 applying = false
                 if (isDestroyed) return@runOnUiThread
                 applyButton.isEnabled = true
                 bypassStatus.text = when {
+                    result.exceptionOrNull() is DomainBypassUnsupported -> ui.s(R.string.domain_unsupported)
                     result.isFailure -> ui.s(if (result.exceptionOrNull() is BypassConflict) R.string.bypass_conflict else R.string.bypass_failed)
-                    selected != snapshot -> ui.s(R.string.bypass_pending)
-                    else -> ui.s(R.string.bypass_saved, snapshot.size)
+                    draftBypass() != snapshot -> ui.s(R.string.bypass_pending)
+                    else -> ui.s(R.string.bypass_saved_all, snapshot.applications.size, snapshot.domains.size)
                 }
             }
         }.start()
@@ -291,6 +394,8 @@ class SettingsActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); render() }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putStringArrayList("selected", ArrayList(selected)); outState.putBoolean("system", showSystem); outState.putString("search", search)
+        outState.putStringArrayList("domains", ArrayList(domains)); outState.putBoolean("subdomains", subdomains)
+        outState.putString("bypass_tab", bypassTab); outState.putString("domain_query", domainQuery)
         super.onSaveInstanceState(outState)
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

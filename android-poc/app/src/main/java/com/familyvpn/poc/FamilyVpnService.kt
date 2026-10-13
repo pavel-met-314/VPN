@@ -27,6 +27,8 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
         const val ACTION_CONNECT = "com.familyvpn.poc.CONNECT"
         const val ACTION_DISCONNECT = "com.familyvpn.poc.DISCONNECT"
         const val ACTION_RECONNECT = "com.familyvpn.poc.RECONNECT"
+        const val ACTION_APPLY_SETTINGS = "com.familyvpn.poc.APPLY_SETTINGS"
+        @Volatile internal var activeConnection: ConnectionSnapshot? = null
         const val ACTION_NOTIFICATION = "com.familyvpn.poc.NOTIFICATION"
         @Volatile internal var running = false
         private const val CHANNEL = "family_vpn_poc"
@@ -39,20 +41,15 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_CONNECT -> {
+            ACTION_CONNECT, ACTION_RECONNECT -> {
                 startInForeground()
-                worker.execute { startVpn() }
+                val snapshot = runCatching { RuntimeConfig.snapshot(this) }
+                worker.execute { applyVpn(snapshot, intent.action == ACTION_RECONNECT) }
             }
             ACTION_DISCONNECT -> worker.execute { stopVpn() }
-            ACTION_RECONNECT -> worker.execute {
-                if (server == null) return@execute
-                // До разрыва существующего соединения проверяем конфигурацию исключений.
-                val valid = runCatching { Libbox.checkConfig(RuntimeConfig.build(this)) }
-                if (valid.isSuccess) {
-                    PocState.set(this, "CONNECTING")
-                    cleanup()
-                    startVpn()
-                } else PocState.set(this, if (running) "CORE_RUNNING" else "FAILED", "BYPASS_CONFLICT")
+            ACTION_APPLY_SETTINGS -> {
+                val snapshot = runCatching { RuntimeConfig.snapshot(this, settingsOnly = true) }
+                worker.execute { if (server != null) applyVpn(snapshot, true) }
             }
             ACTION_NOTIFICATION -> if (running) startInForeground()
         }
@@ -75,25 +72,49 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
         super.onDestroy()
     }
 
-    private fun startVpn() {
+    private fun applyVpn(candidate: Result<ConnectionSnapshot>, reconnect: Boolean) {
+        if (server != null && !reconnect) return
+        try {
+            val snapshot = candidate.getOrThrow()
+            SingBoxRuntime.ensureSetup(this)
+            ConnectionTransition.apply(snapshot,
+                validate = { Libbox.checkConfig(it.config) },
+                stop = { if (server != null) { PocState.set(this, "CONNECTING"); cleanup() } },
+                start = { startVpn(it) })
+        } catch (error: Exception) {
+            val code = when (error) {
+                is ConnectionDisabled -> "CONNECTION_DISABLED"
+                is ConnectionUnavailable -> "CONNECTION_UNAVAILABLE"
+                is BypassConflict -> "BYPASS_CONFLICT"
+                else -> "CONFIG_REJECTED"
+            }
+            PocState.set(this, if (running) "CORE_RUNNING" else "FAILED", code)
+            if (!running) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
+        }
+    }
+
+    private fun startVpn(snapshot: ConnectionSnapshot) {
+
         if (server != null) return
         val startedAt = SystemClock.elapsedRealtime()
         PocDiagnostics.record(this, "START_ENTER")
         try {
             check(prepare(this) == null) { "VPN permission missing" }
-            val config = RuntimeConfig.build(this)
-            SingBoxRuntime.ensureSetup(this)
-            Libbox.checkConfig(config)
+            val config = snapshot.config
             PocDiagnostics.record(this, "CONFIG_VALID")
             val engine = Libbox.newCommandServer(this, AndroidPlatformBridge(this))
             server = engine
             engine.start()
             PocDiagnostics.record(this, "CORE_STARTING")
             engine.startOrReloadService(config, OverrideOptions())
+            activeConnection = snapshot
             running = true
+            ConnectionDiagnostics.activeConfig = config
+            ConnectionDiagnostics.interrupted()
+            CoreDiagnosticLogs.start()
             // Core startup is not proof of internet or DNS reachability.
             PocState.set(this, "CORE_RUNNING")
-            PingMonitor.refresh(this)
+            PingMonitor.start(this)
             PocDiagnostics.record(this, "CORE_START", durationMs = SystemClock.elapsedRealtime() - startedAt)
         } catch (e: Exception) {
             Log.w("FamilyVpnPoC", "Connect failed: ${e.javaClass.simpleName}")
@@ -112,7 +133,13 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun cleanup() {
+        ConnectionDiagnostics.interrupted()
+        ConnectionDiagnostics.activeConfig = null
+        ConnectionDiagnostics.physicalNetwork = null
+        CoreDiagnosticLogs.stop()
         running = false
+        activeConnection = null
+        PingMonitor.stop(this)
         PingMonitor.invalidate(this)
         runCatching { server?.closeService() }
         runCatching { server?.close() }
@@ -211,4 +238,13 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
     override fun triggerNativeCrash() = Unit
     override fun writeDebugMessage(message: String?) = Unit
     override fun connectSSHAgent(): Int = -1
+}
+
+/** Validation precedes disruption; callers serialize commands on the service worker. */
+internal object ConnectionTransition {
+    fun <T> apply(candidate: T, validate: (T) -> Unit, stop: () -> Unit, start: (T) -> Unit) {
+        validate(candidate)
+        stop()
+        start(candidate)
+    }
 }

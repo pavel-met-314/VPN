@@ -21,6 +21,8 @@ class FamilyVpnApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         PingMonitor.initialize(this)
+        ClientSessionScheduler.onOpen(this)
+        DiagnosticUploader.kick(this)
         if (!BuildConfig.DEBUG) UpdateScheduler.schedule(this)
     }
 }

@@ -145,3 +145,127 @@ Networking gate остаётся открытым до проверки этой
 
 Публикация проводится по решению тимлида; незавершённые проверки
 не объявляются выполненными только из-за перевода релиза в stable.
+
+## Доменные исключения 0.1.0.6 — 03.10.2026
+
+Подготовлена локальная подписанная версия 0.1.0.6, versionCode 7.
+Коммит, публикация, VPS и API портала не затрагивались.
+
+- 10 JVM-тестов: 6 прежних + 4 нормализации URL/IDN, ошибочного ввода,
+  дубликатов и границ поддоменов; 0 failures/errors.
+- Debug/release собраны; lint: 0 ошибок, 3 прежних предупреждения.
+- На изолированном Android 16 эмуляторе прошли прежние 15 Android checks
+  и DomainBypassChecks: legacy-миграция приложений, default пустого списка
+  доменов/включённых поддоменов, атомарная запись, отказ некорректного значения,
+  вкладки, оба языка/темы, сохранность черновика и строки поиска при recreation,
+  добавление/дубликат/удаление/Apply, отмена диалога при активном VPN.
+- Libbox.checkConfig принял domain и domain_suffix в синтетическом полном
+  импортированном JSON и конфигурации API-профиля. Проверены порядок DNS/sniff/
+  bypass/прежних правил, уникальный direct tag, сохранность DNS servers/rules,
+  прежних маршрутов и исходного JSON. Импорт без DNS servers отклонён до мутации.
+- DomainNetworkChecks прошёл с настоящим TUN и локальным SOCKS5 стендом:
+  example.test DIRECT, control.test PROXY; m.example.test PROXY в exact-режиме
+  и DIRECT с поддоменами; badexample.test остаётся PROXY на том же IP.
+  После снятия исключений корневой/поддомен снова PROXY. Исключённый отдельный
+  UID com.familyvpn.qa работает DIRECT, контрольный запрос другого UID — PROXY;
+  после снятия исключения helper снова PROXY. Несовместимый кандидат без DNS
+  сохраняет настройки, исходный импорт и действующий туннель.
+- Для нативной проверки использован x86_64 libbox из того же закреплённого
+  commit 1.14.2, Go 1.25.5 и тех же build tags. ARM-транслятор эмулятора дал
+  SIGILL внутри libndk_translation; это не считается успешной проверкой ARM64.
+  Production libbox.so побайтно совпадает с подписанной 0.1.0.5.
+- Подпись v2/v3 проверена; сертификат SHA-256 совпадает с постоянным ключом:
+  b9ad02cb8389777a2955ae84e14abc51cce68f8ae0bfcc55aec594aae1434594.
+  APK только ARM64, minSdk 24, targetSdk 35, release не debuggable.
+  SHA-256 APK: 6a66c93b31c83d704ce38e9190b6bfa7955e2bf26a874d6d020050e38750743f.
+  update.json/SHA256SUMS согласованы с APK. Старые артефакты сохранены.
+
+Стенд и команды: [qa/domain-network/README.md](qa/domain-network/README.md).
+Сетевые проверки выполнялись на HTTP sniff, без VPS. TLS/QUIC и DNS reverse
+mapping проверены конфигурационно; end-to-end трафик этих механизмов и новая
+функция на физическом ARM64 телефоне в этой сессии не проверялись.
+Это границы проверки новой функции, а не отмена прежнего стабильного 0.1.0.5.
+Решение о публикации 0.1.0.6 принимается отдельно после просмотра результата.
+
+## Локальная проверка диагностики 0.1.0.7 — 2026-10-04
+
+- JVM: 16 тестов прошли (6 прежних policy, 4 domain normalizer, 6 diagnostics).
+  Проверены GMT+3, 3/2 раунда, grace, scheduling gap, interruption и monotonic time.
+- Backend: 50 тестов прошли, включая 11 diagnostics. Авторизация без Xray,
+  строгая схема/ограничения, idempotency/conflict/rate limit, чужой recovery,
+  GMT+3 и предельные timestamp, безопасный 503, lease/retry/TTL и per-admin delivery.
+- ClientSmokeInstrumentation: прежние UI/domain проверки и DiagnosticChecks
+  прошли на отдельном Android 16 x86_64 debug-эмуляторе с закреплённым QA-ядром.
+  Новые проверки включают кольцо/очередь, redaction, повреждённую строку,
+  immutable TXT, последние 80 событий, восстановление, retention, просмотр
+  ru/en dark/light, ручные/автоматические инциденты, Retry-After, владельца,
+  сохранение rotated token до отправки и остановку ambiguous refresh.
+- Release assemble/lint прошли: 0 ошибок, 3 прежних предупреждения
+  AndroidPlatformBridge INVALID_UID, targetSdk 35 и версия Gradle plugin.
+- Signature v2/v3: прежний сертификат SHA-256
+  b9ad02cb8389777a2955ae84e14abc51cce68f8ae0bfcc55aec594aae1434594.
+  Native ARM64 libbox.so побайтно совпадает с локальной 0.1.0.6.
+- APK SHA-256: ce57dd4e957df9139cb7152376ce537fe555cdb745e68b411a4206325bc7f4b7.
+  Артефакты: app/build/distribution/0.1.0.7/.
+
+Инциденты и доставка испытывались синтетическими результатами и mock-клиентами,
+без реального Telegram и пользовательского телефона. Реальное обновление
+портала и end-to-end доставка админам остаются отдельной проверкой после
+согласования развёртывания. Это локальная кандидатная сборка, не публикация.
+
+Сетевой регресс 0.1.0.7 также прошёл: HTTP TUN direct/proxy, общий IP,
+exact/suffix boundary, снятие доменного исключения и сочетание с обходом
+приложений. Стенд loopback, без VPS; INSTRUMENTATION_CODE -1.
+
+
+## Автоматическая диагностика 0.1.0.8
+
+Расширение описано в android-poc/DIAGNOSTICS.md: прямые/профильные DNS/TCP/TLS/HTTPS
+пробы, ручной запуск, безопасные категории ошибок ядра, схема 2 и история VPS.
+«Обход VPN» расположен перед последней карточкой «Логи и диагностика».
+Локальная подписанная APK — 0.1.0.8/versionCode 9. Развёртывание backend, коммит
+и публикация требуют отдельного согласования. Сначала backend, затем APK.
+Android QA выполняется на отдельном эмуляторе; телефон пользователя не используется.
+
+## Приёмка 0.1.0.9: устойчивые сессии
+
+Backend: temp SQLite, concurrent same token/ID, backend restart, replay after
+access expiry, refresh expiry, wrong ID, legacy reuse, logout/admin revoke,
+changed secret, strict safe body/422 redaction. Android: pending persisted before
+HTTP, failure before send, ambiguous response + memory reset, successor write
+failure, expired replay successor committed before next rotation, memory access
+reuse, backend update required, true auth stop, legacy uncertainty/profile/settings,
+owner mismatch and report/recovery retry. Main thread status-read must complete
+while another thread holds the operation lock. Reauth selection checks cover
+same portal+username without profile GET, old profile_id match, foreign account,
+foreign portal and identity fetch failure.
+
+Instrumentation uses only an own disposable debug emulator and synthetic data.
+The `session_restart=prepare` / force-stop / `session_restart=resume` scenario
+checks actual Android process restart; API is replaced by a synthetic client.
+This is not production HTTP response-loss or real Telegram delivery.
+Phone installation, old Android runtime and live DNS/TLS/QUIC scenarios remain
+separate acceptance work. Actual run evidence is in distribution/0.1.0.9/VERIFICATION.md.
+
+## Manual primary/reserve — local stage 4
+
+Contract: contracts.md A12; implementation/results: docs/stages/13-manual-connections.md.
+Disposable debug emulator only; do not use an installation containing real profiles.
+Full ClientSmokeInstrumentation includes ManagedConnectionChecks. Optional arguments:
+`connections_only=true`, `native_connections=true`, `connection_restart=prepare/resume`.
+Native checks require VPN permission on the own QA emulator; synthetic peers use loopback.
+No VPS, live credentials or Telegram delivery are involved. Production ARM64 library
+is unchanged; the emulator uses the existing separate qaLibbox x86 artifact.
+
+Acceptance: selected vs active; choose without reconnect; serialized explicit switch;
+native validation before disruption; core-start failure without fallback; HTTPS failure
+keeps chosen runtime; active bypass apply does not consume a pending selection;
+legacy encrypted migration; process restart; cached unavailable vs explicit disabled;
+403/expired denial; 404/405 fallback only; malformed/incomplete catalogs; same-account
+session restoration vs foreign owner; refresh race preserves selection; diagnostic
+snapshot/owner and interrupted observation; imported JSON remains separate.
+
+08.10.2026: 21 JVM tests passed; Debug/Release compile/lint passed; full Android 16
+instrumentation, optional native loopback checks and process restart passed.
+Local evidence: app/build/qa-connections-stage4/. Phone and real two-inbound networking,
+quota enforcement, signing/version bump and publication remain future stages.

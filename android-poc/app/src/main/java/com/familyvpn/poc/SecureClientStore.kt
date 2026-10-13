@@ -16,15 +16,21 @@ internal data class SavedClient(
     val portalUrl: String,
     val refreshToken: String,
     val profile: JSONObject,
+    val pendingRequestId: String? = null,
+    val authRequired: Boolean = false,
+    val username: String? = null,
+    val profileSet: JSONObject? = null,
+    val selectedConnectionId: String = "primary",
+    val accessDenied: Boolean = false,
 )
 
 internal object SecureClientStore {
     private const val KEY_ALIAS = "family_vpn_client_v1"
     private const val FILE_NAME = "client-state.bin"
 
-    fun load(context: Context): SavedClient? {
+    @Synchronized fun load(context: Context): SavedClient? {
         val file = File(context.filesDir, FILE_NAME)
-        if (!file.isFile) return null
+        if (!file.isFile && !File(context.filesDir, "$FILE_NAME.bak").isFile) return null
         val bytes = AtomicFile(file).readFully()
         require(bytes.size > 13) { "Invalid saved profile" }
         val iv = bytes.copyOfRange(0, 12)
@@ -36,14 +42,26 @@ internal object SecureClientStore {
             portalUrl = data.getString("portal_url"),
             refreshToken = data.getString("refresh_token"),
             profile = data.getJSONObject("profile"),
+            pendingRequestId = data.optString("pending_request_id").takeIf { it.isNotEmpty() },
+            authRequired = data.optBoolean("auth_required"),
+            username = data.optString("username").takeIf { it.isNotEmpty() },
+            profileSet = data.optJSONObject("profile_set"),
+            selectedConnectionId = data.optString("selected_connection_id", "primary"),
+            accessDenied = data.optBoolean("access_denied"),
         )
     }
 
-    fun save(context: Context, value: SavedClient) {
+    @Synchronized fun save(context: Context, value: SavedClient) {
         val data = JSONObject()
             .put("portal_url", value.portalUrl)
             .put("refresh_token", value.refreshToken)
             .put("profile", value.profile)
+            .put("pending_request_id", value.pendingRequestId)
+            .put("auth_required", value.authRequired)
+            .put("username", value.username)
+            .put("profile_set", value.profileSet)
+            .put("selected_connection_id", value.selectedConnectionId)
+            .put("access_denied", value.accessDenied)
             .toString().toByteArray(Charsets.UTF_8)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -52,15 +70,26 @@ internal object SecureClientStore {
         val stream = file.startWrite()
         try {
             stream.write(encrypted)
+            stream.fd.sync()
             file.finishWrite(stream)
         } catch (error: Exception) {
             file.failWrite(stream)
             throw error
         }
+        // AtomicFile может лишь залогировать ошибку rename: проверяем завершённый commit.
+        check(file.readFully().contentEquals(encrypted)) { "Saved client commit failed" }
     }
 
-    fun clear(context: Context) {
+    @Synchronized fun clear(context: Context) {
         AtomicFile(File(context.filesDir, FILE_NAME)).delete()
+    }
+
+    @Synchronized fun update(context: Context,
+        persist: (Context, SavedClient) -> Unit = ::save,
+        transform: (SavedClient) -> SavedClient): SavedClient {
+        val value = transform(checkNotNull(load(context)))
+        persist(context, value)
+        return value
     }
 
     @Synchronized

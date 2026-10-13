@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$SingBoxSource,
-    [Parameter(Mandatory = $true)][string]$AndroidNdkPath
+    [Parameter(Mandatory = $true)][string]$AndroidNdkPath,
+    [switch]$QaEmulator
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,13 +37,15 @@ $env:ANDROID_HOME = $sdk
 $env:ANDROID_NDK_HOME = $ndk
 $env:GOTOOLCHAIN = 'local'
 $tags = 'with_gvisor,with_quic,with_wireguard,with_utls,with_naive_outbound,with_clash_api,with_usbip,with_openvpn,with_openconnect,badlinkname,tfogo_checklinkname0,with_tailscale,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird'
-$output = Join-Path $PSScriptRoot 'app\libs\libbox.aar'
+$output = Join-Path $PSScriptRoot $(if ($QaEmulator) { 'app\build\qa-emulator\libbox-x86.aar' } else { 'app\libs\libbox.aar' })
+$target = if ($QaEmulator) { 'android/amd64' } else { 'android/arm64' }
+$nativeEntry = if ($QaEmulator) { '^jni/x86_64/libbox\.so$' } else { '^jni/arm64-v8a/libbox\.so$' }
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $output) | Out-Null
 
 Push-Location $source
 try {
     $bindArgs = @(
-        'bind', '-target', 'android/arm64', '-androidapi', '24',
+        'bind', '-target', $target, '-androidapi', '24',
         '-javapkg=io.nekohasekai', '-libname=box', '-o', $output,
         '-trimpath', '-tags', $tags, '-ldflags',
         '-X github.com/sagernet/sing-box/constant.Version=1.14.2 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=',
@@ -55,7 +58,7 @@ try {
 }
 
 $entries = & tar.exe -tf $output
-if ($LASTEXITCODE -ne 0 -or -not ($entries -match '^jni/arm64-v8a/libbox\.so$')) {
-    throw 'AAR is missing the arm64 native libbox.so.'
+if ($LASTEXITCODE -ne 0 -or -not ($entries -match $nativeEntry)) {
+    throw "AAR is missing the native libbox.so for $target."
 }
 Get-FileHash -LiteralPath $output -Algorithm SHA256

@@ -5,9 +5,16 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 
-internal class ClientApiException(val status: Int, val code: String) : Exception(code)
+internal class ClientApiException(val status: Int, val code: String, val retryAfterMs: Long = 0) : Exception(code)
 
-internal class ClientApi(portalUrl: String) {
+internal interface DiagnosticClient {
+    fun refresh(refreshToken: String, requestId: String): JSONObject
+    fun diagnosticIncident(accessToken: String, report: JSONObject): JSONObject
+    fun diagnosticRead(accessToken: String, incidentId: String): JSONObject = JSONObject()
+    fun diagnosticRecovery(accessToken: String, incidentId: String, report: JSONObject): JSONObject
+}
+
+internal class ClientApi(portalUrl: String) : DiagnosticClient {
     val baseUrl: String
 
     init {
@@ -29,16 +36,36 @@ internal class ClientApi(portalUrl: String) {
             .put("device_name", "Android phone"),
     )
 
-    fun refresh(refreshToken: String): JSONObject = request(
-        "POST", "/sessions/refresh",
-        JSONObject().put("refresh_token", refreshToken),
-    )
+    override fun refresh(refreshToken: String, requestId: String): JSONObject {
+        require(requestId.matches(Regex("[a-f0-9]{32}")))
+        return try {
+            request("POST", "/sessions/refresh-safe",
+                JSONObject().put("refresh_token", refreshToken).put("refresh_request_id", requestId))
+        } catch (error: ClientApiException) {
+            if (error.status == 404 || error.status == 405) throw ClientApiException(503, "BACKEND_UPDATE_REQUIRED")
+            throw error
+        }
+    }
 
     fun profile(accessToken: String): JSONObject =
         request("GET", "/profile", bearer = accessToken)
 
+    fun profiles(accessToken: String): ProfileSetResponse = ManagedProfiles.fetch {
+        request("GET", it, bearer = accessToken)
+    }
+
     fun logout(accessToken: String) {
         request("DELETE", "/sessions/current", bearer = accessToken)
+    }
+    override fun diagnosticIncident(accessToken: String, report: JSONObject): JSONObject =
+        request("POST", "/diagnostics/incidents", report, accessToken)
+    override fun diagnosticRead(accessToken: String, incidentId: String): JSONObject {
+        require(incidentId.matches(Regex("[a-f0-9]{32}")))
+        return request("GET", "/diagnostics/incidents/$incidentId", bearer = accessToken)
+    }
+    override fun diagnosticRecovery(accessToken: String, incidentId: String, report: JSONObject): JSONObject {
+        require(incidentId.matches(Regex("[a-f0-9]{32}")))
+        return request("POST", "/diagnostics/incidents/$incidentId/recovery", report, accessToken)
     }
 
     private fun request(
@@ -69,7 +96,7 @@ internal class ClientApi(portalUrl: String) {
                 val code = runCatching {
                     JSONObject(text).getJSONObject("detail").getString("code")
                 }.getOrDefault("HTTP_$status")
-                throw ClientApiException(status, code)
+                throw ClientApiException(status, code, (connection.getHeaderField("Retry-After")?.toLongOrNull() ?: 0).coerceIn(0, 86400) * 1000)
             }
             return JSONObject(text)
         } finally {

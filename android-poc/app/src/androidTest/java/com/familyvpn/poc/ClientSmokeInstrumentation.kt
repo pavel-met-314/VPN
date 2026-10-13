@@ -17,15 +17,45 @@ import java.io.File
 
 /** Проверки Android JSON/PackageManager на изолированном debug-приложении без credentials. */
 class ClientSmokeInstrumentation : Instrumentation() {
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private var domainNetwork = false
+    private var sessionRestart: String? = null
+    private var connectionRestart: String? = null
+    private var connectionsOnly = false
+    private var nativeConnections = false
+    override fun onCreate(arguments: Bundle?) {
+        domainNetwork = arguments?.getString("domain_network") == "true"
+        sessionRestart = arguments?.getString("session_restart")
+        connectionRestart = arguments?.getString("connection_restart")
+        connectionsOnly = arguments?.getString("connections_only") == "true"
+        nativeConnections = arguments?.getString("native_connections") == "true"
+        super.onCreate(arguments); start()
+    }
     override fun onStart() {
         val result = Bundle()
         try {
             val context = targetContext
             check(context.packageName.endsWith(".debug"))
+            connectionRestart?.let {
+                ManagedConnectionChecks(this).restartPhase(it)
+                result.putString("connection_restart", "$it passed")
+                finish(Activity.RESULT_OK, result)
+                return
+            }
+            sessionRestart?.let {
+                ClientSessionChecks(this).restartPhase(it)
+                result.putString("session_restart", "$it passed")
+                finish(Activity.RESULT_OK, result)
+                return
+            }
             check(SecureClientStore.load(context) == null) { "Use a disposable debug installation without a portal profile" }
             val profile = File(context.filesDir, "reference-profile.json")
             check(!profile.exists()) { "Existing import must be preserved; use a clean test instance" }
+            if (connectionsOnly) {
+                ManagedConnectionChecks(this).run(nativeConnections)
+                result.putString("connections", "Migration, cache/status, selected/active, refresh race, owner/runtime isolation, ru/en themes, imported and API fallback passed")
+                finish(Activity.RESULT_OK, result)
+                return
+            }
             val metadata = JSONObject()
                 .put("schema_version", 1).put("application_id", "com.familyvpn.android")
                 .put("version_name", "0.1.0.3").put("version_code", 4).put("min_sdk", 24)
@@ -49,7 +79,7 @@ class ClientSmokeInstrumentation : Instrumentation() {
                 .put("outbounds", JSONArray().put(JSONObject().put("type", "direct"))).toString()
             try {
                 profile.writeText(full)
-                val built = JSONObject(RuntimeConfig.build(context, setOf("invalid.uninstalled.app", context.packageName)))
+                val built = JSONObject(RuntimeConfig.build(context, setOf("invalid.uninstalled.app", context.packageName), emptySet()))
                 val packages = built.getJSONArray("inbounds").getJSONObject(0).getJSONArray("exclude_package")
                 check(packages.length() == 1 && packages.getString(0) == installed)
                 check(profile.readText() == full)
@@ -57,11 +87,23 @@ class ClientSmokeInstrumentation : Instrumentation() {
                 tun.put("include_package", JSONArray().put(installed))
                 profile.writeText(JSONObject().put("inbounds", JSONArray().put(tun))
                     .put("outbounds", JSONArray().put(JSONObject().put("type", "direct"))).toString())
-                reject { RuntimeConfig.build(context, setOf(installed)) }
+                reject { RuntimeConfig.build(context, setOf(installed), emptySet()) }
             } finally { profile.delete() }
-            PingMonitor.invalidate(context)
+            runOnMainSync { PingMonitor.invalidate(context) }
             check(PingMonitor.state == "OFF" && PingMonitor.milliseconds == null)
             checkUi()
+            DomainBypassChecks(this).run()
+            ClientSessionChecks(this).run()
+            ManagedConnectionChecks(this).run()
+            result.putString("connections", "Manual connection checks passed")
+            result.putString("sessions", "Pending before network, interrupted request replay, successor write failure, memory cache, expired access replay, backend unavailable, auth stop and legacy migration passed")
+            DiagnosticChecks(this).run()
+            result.putString("diagnostics", "Ring limits, redaction, corrupted tail, immutable GMT+3 report, local-only import, recovery persistence, retention and ru/en light/dark viewer passed")
+            if (domainNetwork) {
+                DomainNetworkChecks(this).run()
+                result.putString("domain_network", "Direct/proxy routing, shared IP isolation, exact/suffix boundary, removal and app bypass combination passed")
+            }
+            result.putString("domain_checks", "Domain config, DNS/rule preservation, native API/import validation, migration, atomic save, tabs, themes/language, draft recreation, add/delete passed")
             result.putString("summary", "15 Android checks passed: 9 policy/runtime checks, password hidden/show/hide/recreation, back icon, active VPN dialog/cancel")
             finish(Activity.RESULT_OK, result)
         } catch (error: Throwable) {
