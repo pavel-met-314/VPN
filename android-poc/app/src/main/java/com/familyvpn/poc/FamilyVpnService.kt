@@ -154,40 +154,57 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
             // Core startup is not proof of internet or DNS reachability.
             PocState.set(this, "CORE_RUNNING")
             PingMonitor.start(this)
-            if (pilot != null) {
-                val network = checkNotNull(pilot).physicalNetwork
+            if (pilot != null && Build.VERSION.SDK_INT >= 33) {
+                val activePilot = checkNotNull(pilot)
+                var preferredNetwork: Network? = activePilot.physicalNetwork
+                var coreNetwork: Network? = preferredNetwork
                 val connectivity = getSystemService(ConnectivityManager::class.java)
                 val runtime = snapshot.runtimeId
                 pilotNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) = updateNetwork {
+                        preferredNetwork = network
+                    }
+
                     override fun onLost(lost: Network) {
-                        if (lost == network) fail()
+                        updateNetwork {
+                            if (preferredNetwork == lost) preferredNetwork = null
+                            if (coreNetwork == lost) coreNetwork = null
+                        }
                     }
-                    override fun onAvailable(available: Network) {
-                        if (available != network) fail()
-                    }
-                    private fun fail() {
+                    private fun updateNetwork(change: () -> Unit) {
                         if (worker.isShutdown) return
                         runCatching { worker.execute {
-                            if (activeConnection?.runtimeId == runtime && pilot != null) {
-                                PocState.set(this@FamilyVpnService, "FAILED", "PILOT_NETWORK_CHANGED")
-                                stopVpn(false)
-                            }
+                            if (activeConnection?.runtimeId == runtime) change()
                         } }
                     }
                 }
-                connectivity.registerNetworkCallback(NetworkRequest.Builder()
+                connectivity.registerBestMatchingNetworkCallback(NetworkRequest.Builder()
                     .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), pilotNetworkCallback!!)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), pilotNetworkCallback!!,
+                    android.os.Handler(mainLooper))
                 pilotWatch = worker.scheduleWithFixedDelay({
+                    if (Build.VERSION.SDK_INT < 33) return@scheduleWithFixedDelay
                     val error = when {
-                        pilot?.expired() == true -> "PILOT_EXPIRED"
-                        connectivity.getNetworkCapabilities(network) == null -> "PILOT_NETWORK_CHANGED"
-                        Build.VERSION.SDK_INT >= 26 && pilotProcess?.isAlive != true -> "PILOT_CORE_EXITED"
+                        activePilot.expired() -> "PILOT_EXPIRED"
+                        preferredNetwork != null && preferredNetwork == coreNetwork &&
+                            pilotProcess?.isAlive != true -> "PILOT_CORE_EXITED"
                         else -> null
                     }
                     if (error != null) {
                         PocState.set(this, "FAILED", error)
                         stopVpn(false)
+                    } else if (preferredNetwork != null && preferredNetwork != coreNetwork) {
+                        // Keep the TUN and its routes while replacing the transport's sockets.
+                        pilotProcess?.destroyForcibly()
+                        if (pilotProcess?.waitFor(1, TimeUnit.SECONDS) != false) {
+                            pilotProcess = runCatching { activePilot.start(this) }.getOrNull()
+                            if (pilotProcess != null) {
+                                coreNetwork = preferredNetwork
+                                PocDiagnostics.record(this, "NETWORK_CHANGED")
+                                PingMonitor.invalidate(this)
+                                PingMonitor.refresh(this)
+                            }
+                        }
                     }
                 }, 1, 1, TimeUnit.SECONDS)
                 snapshot.pilot?.takeIf { it.renewable }?.let { active ->
