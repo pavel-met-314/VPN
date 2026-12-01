@@ -22,12 +22,14 @@ class ClientSmokeInstrumentation : Instrumentation() {
     private var connectionRestart: String? = null
     private var connectionsOnly = false
     private var nativeConnections = false
+    private var xhttpOnly = false
     override fun onCreate(arguments: Bundle?) {
         domainNetwork = arguments?.getString("domain_network") == "true"
         sessionRestart = arguments?.getString("session_restart")
         connectionRestart = arguments?.getString("connection_restart")
         connectionsOnly = arguments?.getString("connections_only") == "true"
         nativeConnections = arguments?.getString("native_connections") == "true"
+        xhttpOnly = arguments?.getString("xhttp_only") == "true"
         super.onCreate(arguments); start()
     }
     override fun onStart() {
@@ -35,6 +37,12 @@ class ClientSmokeInstrumentation : Instrumentation() {
         try {
             val context = targetContext
             check(context.packageName.endsWith(".debug"))
+            if (xhttpOnly) {
+                XhttpProfileChecks.run()
+                result.putString("xhttp", "Profile validation and alternate endpoint checks passed")
+                finish(Activity.RESULT_OK, result)
+                return
+            }
             connectionRestart?.let {
                 ManagedConnectionChecks(this).restartPhase(it)
                 result.putString("connection_restart", "$it passed")

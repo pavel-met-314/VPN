@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal data class AvailableUpdate(val metadata: UpdateMetadata, val downloadUrl: String, val size: Long)
+internal data class AvailableUpdate(val metadata: UpdateMetadata, val downloadUrl: String, val size: Long, val notes: String = "")
 
 internal object ReleaseHttp {
     fun open(value: String): HttpURLConnection {
@@ -66,21 +66,25 @@ internal object UpdateRepository {
     fun cached(context: Context): AvailableUpdate? = runCatching {
         val text = prefs(context).getString("candidate", null) ?: return null
         val json = JSONObject(text)
-        AvailableUpdate(parseMetadata(json.getJSONObject("metadata")), json.getString("url"), json.getLong("size"))
+        AvailableUpdate(parseMetadata(json.getJSONObject("metadata")), json.getString("url"), json.getLong("size"), json.optString("notes"))
             .takeIf { it.metadata.isNewer(BuildConfig.VERSION_CODE) }
     }.getOrNull()
 
-    fun check(context: Context): Boolean {
+    fun check(context: Context, automatic: Boolean = false): Boolean {
         if (!busy.compareAndSet(false, true)) return true
         val app = context.applicationContext
-        publish(app)
         return try {
+            val today = UpdateScheduler.today()
+            val state = prefs(app)
+            if (automatic && state.getString("attempt_day", null) == today) return true
+            check(state.edit().putString("attempt_day", today).commit())
+            publish(app)
             val candidate = findUpdate()
             val editor = prefs(app).edit().putLong("checked_at", System.currentTimeMillis())
             if (candidate == null) editor.remove("candidate")
             else editor.putString("candidate", JSONObject()
                 .put("metadata", metadataJson(candidate.metadata)).put("url", candidate.downloadUrl)
-                .put("size", candidate.size).toString())
+                .put("size", candidate.size).put("notes", candidate.notes).toString())
             check(editor.commit())
             failed = false
             if (candidate != null) UpdateNotifications.notify(app, candidate.metadata)
@@ -121,7 +125,9 @@ internal object UpdateRepository {
                 require(size in 1..209_715_200)
                 val digest = apk.optString("digest")
                 require(digest.isBlank() || digest == "null" || digest == "sha256:${metadata.sha256}")
-                if (best == null || metadata.versionCode > best.metadata.versionCode) best = AvailableUpdate(metadata, url, size)
+                if (best == null || metadata.versionCode > best.metadata.versionCode) best = AvailableUpdate(
+                    metadata, url, size, (release.opt("body") as? String).orEmpty().trim().take(1200)
+                )
             }
             if (releases.length() < 100) break
             page++

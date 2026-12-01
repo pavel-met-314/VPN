@@ -38,6 +38,7 @@ private data class InstalledApp(val packageName: String, val label: String, val 
 class SettingsActivity : Activity() {
     private lateinit var ui: UiKit
     private lateinit var updateStatus: TextView
+    private lateinit var updateNotes: TextView
     private lateinit var installButton: Button
     private lateinit var cancelButton: Button
     private lateinit var checkButton: Button
@@ -117,6 +118,8 @@ class SettingsActivity : Activity() {
         updateCard.addView(checkButton, ui.params())
         updateStatus = ui.text("").apply { setTextColor(ui.secondary) }
         updateCard.addView(updateStatus, ui.params())
+        updateNotes = ui.text("")
+        updateCard.addView(updateNotes, ui.params())
         installButton = ui.button("", primary = true, icon = R.drawable.ic_download) {
             when (UpdateInstaller.state) {
                 "READY", "PERMISSION" -> UpdateInstaller.beginInstall(this)
@@ -359,6 +362,8 @@ class SettingsActivity : Activity() {
             UpdateRepository.lastCheck(this) == 0L -> ui.s(R.string.not_checked)
             else -> ui.s(R.string.no_update)
         }
+        updateNotes.text = update?.notes.orEmpty()
+        updateNotes.visibility = if (updateNotes.text.isBlank()) View.GONE else View.VISIBLE
         installButton.text = update?.let { ui.s(R.string.install_version, it.metadata.versionName) } ?: ""
         installButton.visibility = if (update != null && !BuildConfig.DEBUG) View.VISIBLE else View.GONE
         installButton.isEnabled = state !in setOf("DOWNLOADING", "INSTALLING") && !UpdateRepository.busy.get() && !UpdateRepository.failed
@@ -388,7 +393,19 @@ class SettingsActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, IntentFilter(UpdateRepository.ACTION_CHANGED), RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(receiver, IntentFilter(UpdateRepository.ACTION_CHANGED))
     }
-    override fun onResume() { super.onResume(); resumed = true; refreshUpdates(); continueInstall(); UpdateScheduler.onOpen(this) }
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        val requestedCode = intent.getIntExtra("install_update_code", 0)
+        intent.removeExtra("install_update_code")
+        if (requestedCode > 0 && !BuildConfig.DEBUG) {
+            UpdateRepository.cached(this)?.takeIf { it.metadata.versionCode == requestedCode }
+                ?.let { UpdateInstaller.download(this, it) }
+        }
+        refreshUpdates()
+        continueInstall()
+        UpdateScheduler.onOpen(this)
+    }
     override fun onPause() { resumed = false; super.onPause() }
     override fun onStop() { unregisterReceiver(receiver); super.onStop() }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); render() }

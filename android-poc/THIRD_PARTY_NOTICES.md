@@ -17,3 +17,8 @@ Each APK release includes a source bundle containing this Android client,
 the pinned core sources, dependency manifests and build instructions.
 Third-party dependencies retain their respective licenses.
 The Gradle wrapper retains its Apache-2.0 copyright notice.
+
+The signed XHTTP pilot APK also includes the unmodified Android arm64
+binary of Xray-core v26.11.9, licensed under the Mozilla Public License
+2.0. The license and source notice are embedded in `assets/licenses/`.
+Corresponding source: https://github.com/XTLS/Xray-core/tree/v26.11.9

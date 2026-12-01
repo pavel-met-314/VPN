@@ -7,6 +7,10 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.IpPrefix
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -21,6 +25,8 @@ import io.nekohasekai.libbox.TunOptions
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 class FamilyVpnService : VpnService(), CommandServerHandler {
     companion object {
@@ -31,25 +37,37 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
         @Volatile internal var activeConnection: ConnectionSnapshot? = null
         const val ACTION_NOTIFICATION = "com.familyvpn.poc.NOTIFICATION"
         @Volatile internal var running = false
+        @Volatile internal var sessionStartedAt = 0L
         private const val CHANNEL = "family_vpn_poc"
         private const val NOTIFICATION_ID = 1
     }
 
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = Executors.newSingleThreadScheduledExecutor()
+    private val leaseWorker = Executors.newSingleThreadScheduledExecutor()
     private var server: CommandServer? = null
     private var tun: ParcelFileDescriptor? = null
+    @Volatile private var pilot: XhttpPilot? = null
+    private var pilotProcess: Process? = null
+    private var pilotWatch: ScheduledFuture<*>? = null
+    private var pilotLease: ScheduledFuture<*>? = null
+    private var pilotNetworkCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_CONNECT, ACTION_RECONNECT -> {
                 startInForeground()
-                val snapshot = runCatching { RuntimeConfig.snapshot(this) }
-                worker.execute { applyVpn(snapshot, intent.action == ACTION_RECONNECT) }
+                worker.execute {
+                    applyVpn(runCatching { RuntimeConfig.snapshot(this) }, intent.action == ACTION_RECONNECT)
+                }
             }
-            ACTION_DISCONNECT -> worker.execute { stopVpn() }
+            ACTION_DISCONNECT -> {
+                pilot?.cancelProbe()
+                worker.execute { stopVpn() }
+            }
             ACTION_APPLY_SETTINGS -> {
-                val snapshot = runCatching { RuntimeConfig.snapshot(this, settingsOnly = true) }
-                worker.execute { if (server != null) applyVpn(snapshot, true) }
+                worker.execute {
+                    if (server != null) applyVpn(runCatching { RuntimeConfig.snapshot(this, settingsOnly = true) }, true)
+                }
             }
             ACTION_NOTIFICATION -> if (running) startInForeground()
         }
@@ -57,10 +75,12 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
     }
 
     override fun onRevoke() {
+        pilot?.cancelProbe()
         worker.execute { stopVpn() }
     }
 
     override fun onDestroy() {
+        pilot?.cancelProbe()
         worker.execute {
             cleanup()
             val state = PocState.get(this).first
@@ -69,6 +89,7 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
             }
         }
         worker.shutdown()
+        leaseWorker.shutdownNow()
         super.onDestroy()
     }
 
@@ -86,6 +107,8 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
                 is ConnectionDisabled -> "CONNECTION_DISABLED"
                 is ConnectionUnavailable -> "CONNECTION_UNAVAILABLE"
                 is BypassConflict -> "BYPASS_CONFLICT"
+                is PilotExpired -> "PILOT_EXPIRED"
+                is PilotNetworkUnavailable -> "PILOT_NETWORK_CHANGED"
                 else -> "CONFIG_REJECTED"
             }
             PocState.set(this, if (running) "CORE_RUNNING" else "FAILED", code)
@@ -100,6 +123,9 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
         PocDiagnostics.record(this, "START_ENTER")
         try {
             check(prepare(this) == null) { "VPN permission missing" }
+            pilot = snapshot.pilot
+            if (pilot?.expired() == true) throw PilotExpired()
+            snapshot.pilot?.let { pilotProcess = it.start(this) }
             val config = snapshot.config
             PocDiagnostics.record(this, "CONFIG_VALID")
             val engine = Libbox.newCommandServer(this, AndroidPlatformBridge(this))
@@ -108,6 +134,19 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
             PocDiagnostics.record(this, "CORE_STARTING")
             engine.startOrReloadService(config, OverrideOptions())
             activeConnection = snapshot
+            if (pilot != null) {
+                PocState.set(this, "CONNECTING")
+                try {
+                    pilot?.verifyAccess(this)
+                } catch (error: Exception) {
+                    PocState.set(this, "FAILED", "PILOT_ACCESS_FAILED")
+                    PocDiagnostics.record(this, "CORE_START", "PILOT_ACCESS_FAILED")
+                    stopVpn(false)
+                    return
+                }
+                if (pilot?.expired() == true) throw PilotExpired()
+            }
+            sessionStartedAt = SystemClock.elapsedRealtime()
             running = true
             ConnectionDiagnostics.activeConfig = config
             ConnectionDiagnostics.interrupted()
@@ -115,10 +154,70 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
             // Core startup is not proof of internet or DNS reachability.
             PocState.set(this, "CORE_RUNNING")
             PingMonitor.start(this)
+            if (pilot != null) {
+                val network = checkNotNull(pilot).physicalNetwork
+                val connectivity = getSystemService(ConnectivityManager::class.java)
+                val runtime = snapshot.runtimeId
+                pilotNetworkCallback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onLost(lost: Network) {
+                        if (lost == network) fail()
+                    }
+                    override fun onAvailable(available: Network) {
+                        if (available != network) fail()
+                    }
+                    private fun fail() {
+                        if (worker.isShutdown) return
+                        runCatching { worker.execute {
+                            if (activeConnection?.runtimeId == runtime && pilot != null) {
+                                PocState.set(this@FamilyVpnService, "FAILED", "PILOT_NETWORK_CHANGED")
+                                stopVpn(false)
+                            }
+                        } }
+                    }
+                }
+                connectivity.registerNetworkCallback(NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), pilotNetworkCallback!!)
+                pilotWatch = worker.scheduleWithFixedDelay({
+                    val error = when {
+                        pilot?.expired() == true -> "PILOT_EXPIRED"
+                        connectivity.getNetworkCapabilities(network) == null -> "PILOT_NETWORK_CHANGED"
+                        Build.VERSION.SDK_INT >= 26 && pilotProcess?.isAlive != true -> "PILOT_CORE_EXITED"
+                        else -> null
+                    }
+                    if (error != null) {
+                        PocState.set(this, "FAILED", error)
+                        stopVpn(false)
+                    }
+                }, 1, 1, TimeUnit.SECONDS)
+                snapshot.pilot?.takeIf { it.renewable }?.let { active ->
+                    pilotLease = leaseWorker.scheduleWithFixedDelay({
+                        val result = runCatching {
+                            val saved = SecureClientStore.load(this)
+                                ?: throw ClientApiException(401, "AUTH_REQUIRED")
+                            val api = ClientApi(saved.portalUrl)
+                            ClientSessionCoordinator.authorized(this, api) { api.xhttpPilot(it) }
+                        }
+                        if (!worker.isShutdown) runCatching { worker.execute {
+                            if (activeConnection?.runtimeId != runtime || pilot !== active) return@execute
+                            val error = result.exceptionOrNull() as? ClientApiException
+                            val denied = error?.code == "VPN_ACCESS_DENIED"
+                            val response = result.getOrNull()
+                            if (denied || (response != null && !runCatching {
+                                    active.renew(this, response)
+                                }.getOrDefault(false))) {
+                                if (XhttpPilot.portalEnabled(this)) XhttpPilot.clearPortalProfile(this)
+                                PocState.set(this, "FAILED", "PILOT_EXPIRED")
+                                stopVpn(false)
+                            }
+                        } }
+                    }, 0, 60, TimeUnit.SECONDS)
+                }
+            }
             PocDiagnostics.record(this, "CORE_START", durationMs = SystemClock.elapsedRealtime() - startedAt)
         } catch (e: Exception) {
             Log.w("FamilyVpnPoC", "Connect failed: ${e.javaClass.simpleName}")
-            PocState.set(this, "FAILED", e.javaClass.simpleName)
+            PocState.set(this, "FAILED", if (e is PilotExpired) "PILOT_EXPIRED" else e.javaClass.simpleName)
             PocDiagnostics.record(this, "CORE_START", e.javaClass.simpleName, SystemClock.elapsedRealtime() - startedAt)
             stopVpn(false)
         }
@@ -133,11 +232,21 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
     }
 
     private fun cleanup() {
+        pilot?.cancelProbe()
+        pilotNetworkCallback?.let {
+            runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
+        }
+        pilotNetworkCallback = null
+        pilotWatch?.cancel(false)
+        pilotWatch = null
+        pilotLease?.cancel(true)
+        pilotLease = null
         ConnectionDiagnostics.interrupted()
         ConnectionDiagnostics.activeConfig = null
         ConnectionDiagnostics.physicalNetwork = null
         CoreDiagnosticLogs.stop()
         running = false
+        sessionStartedAt = 0L
         activeConnection = null
         PingMonitor.stop(this)
         PingMonitor.invalidate(this)
@@ -146,6 +255,9 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
         server = null
         runCatching { tun?.close() }
         tun = null
+        if (Build.VERSION.SDK_INT >= 26) pilotProcess?.destroyForcibly()
+        pilotProcess = null
+        pilot = null
     }
 
     internal fun openTun(options: TunOptions): Int {
@@ -190,6 +302,10 @@ class FamilyVpnService : VpnService(), CommandServerHandler {
             while (included.hasNext()) builder.addAllowedApplication(included.next())
             val excluded = options.excludePackage
             while (excluded.hasNext()) builder.addDisallowedApplication(excluded.next())
+        }
+        pilot?.let {
+            if (Build.VERSION.SDK_INT < 33) error("XHTTP requires Android 13")
+            builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), 32))
         }
         val descriptor = builder.establish() ?: error("TUN establishment failed")
         tun = descriptor
@@ -248,3 +364,4 @@ internal object ConnectionTransition {
         start(candidate)
     }
 }
+

@@ -80,8 +80,11 @@ internal object RuntimeConfig {
         val settings = AppPreferences.bypass(context)
         if (settingsOnly) {
             val active = FamilyVpnService.activeConnection ?: throw ConnectionUnavailable()
+            if (active.pilot != null) return active
             return active.copy(config = prepare(context, active.source, settings), runtimeId = java.util.UUID.randomUUID().toString())
         }
+        XhttpPilot.snapshot(context)?.let { return it }
+        if (XhttpPilot.portalEnabled(context)) throw ConnectionUnavailable()
         val saved = SecureClientStore.load(context)
         val profile = saved?.let { ManagedProfiles.profile(it) }
         val source = if (profile != null) ClientProfile.buildConfig(profile)
@@ -124,4 +127,5 @@ internal data class ConnectionSnapshot(
     val source: String, val config: String, val owner: String, val connectionId: String?,
     val serverId: String, val displayName: String, val connectionDiagnostics: Boolean,
     val runtimeId: String = java.util.UUID.randomUUID().toString(),
+    val pilot: XhttpPilot? = null,
 )

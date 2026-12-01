@@ -1,7 +1,16 @@
 <resources>
+    <string name="xhttp_pilot_mode">Тестовый XHTTP-профиль с портала</string>
+    <string name="pilot_network_changed">Сеть изменилась или недоступна. VPN остановлен. Подключитесь снова, когда появится интернет.</string>
+    <string name="pilot_expired">Срок тестового профиля истёк. VPN остановлен.</string>
+    <string name="pilot_core_exited">Ядро VPN неожиданно завершилось. Туннель остановлен.</string>
+    <string name="pilot_access_failed">Доступ через VPN не подтверждён. Туннель остановлен. Проверьте сеть и доступ профиля.</string>
     <string name="app_name">Family VPN</string>
     <string name="tagline">Безопасное соединение для вашей семьи</string>
     <string name="settings">Настройки</string>
+    <string name="profile_screen">Профиль</string>
+    <string name="profile_advanced">Дополнительно</string>
+    <string name="profile_submit">Сохранить и загрузить профиль</string>
+    <string name="profile_expired_short">Срок профиля истёк</string>
     <string name="back">Назад</string>
     <string name="portal_address">HTTPS-адрес портала</string>
     <string name="portal_username">Логин портала</string>
@@ -138,4 +147,8 @@
     <string name="connection_disabled">Подключение отключено или срок доступа истёк</string>
     <string name="connection_unavailable">Не удалось подготовить подключение.</string>
     <string name="connection_cached">Временно недоступно; используем сохранённый профиль, если он есть</string>
+    <string name="update_profile">Обновить профиль</string>
+    <string name="update_install">Установить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_no_notes">Описание этой версии пока недоступно.</string>
 </resources>

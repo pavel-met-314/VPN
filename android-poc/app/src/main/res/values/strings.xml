@@ -1,7 +1,16 @@
 <resources>
+    <string name="xhttp_pilot_mode">XHTTP test profile from portal</string>
+    <string name="pilot_network_changed">The connection changed or was lost. VPN stopped. Reconnect when internet is available.</string>
+    <string name="pilot_expired">The test profile expired. VPN has been stopped.</string>
+    <string name="pilot_core_exited">The VPN core stopped unexpectedly. The tunnel has been stopped.</string>
+    <string name="pilot_access_failed">VPN access check failed. The tunnel has been stopped. Check the network and profile access.</string>
     <string name="app_name">Family VPN</string>
     <string name="tagline">Secure connection for your family</string>
     <string name="settings">Settings</string>
+    <string name="profile_screen">Profile</string>
+    <string name="profile_advanced">Advanced</string>
+    <string name="profile_submit">Save and load profile</string>
+    <string name="profile_expired_short">Profile expired</string>
     <string name="back">Back</string>
     <string name="portal_address">Portal HTTPS address</string>
     <string name="portal_username">Portal username</string>
@@ -138,4 +147,8 @@
     <string name="connection_disabled">Connection is disabled or access has expired</string>
     <string name="connection_unavailable">Could not prepare this connection.</string>
     <string name="connection_cached">Temporarily unavailable; saved profile will be used if available</string>
+    <string name="update_profile">Update profile</string>
+    <string name="update_install">Install</string>
+    <string name="update_later">Later</string>
+    <string name="update_no_notes">Release notes are unavailable.</string>
 </resources>

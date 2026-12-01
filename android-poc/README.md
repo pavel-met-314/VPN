@@ -252,3 +252,8 @@ APK и backend пока локальные; выпуск после провер
 [13-manual-connections.md](../docs/stages/13-manual-connections.md).
 Изменения пока в исходниках: подписанная APK 0.1.0.9 не пересобиралась,
 VPS не изменялся.
+
+## XHTTP debug — 28 ноября
+
+Локальный этап 1 и ограничения: [отчёт](../docs/handoff/family-vpn-20261128/android-stage1.md). Воспроизводимая сборка: `build-xhttp-debug.ps1 -XrayArchive <official-android-arm64-zip>`. Подписанный выпуск этим не заменяется.
+

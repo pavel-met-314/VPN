@@ -1,13 +1,18 @@
 package com.familyvpn.poc
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
+import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -17,10 +22,18 @@ import android.text.Spanned
 import android.text.method.PasswordTransformationMethod
 import android.text.style.ForegroundColorSpan
 import android.view.ViewGroup
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.Chronometer
 import android.widget.EditText
-import android.widget.ImageView
+import android.widget.FrameLayout
+import android.view.HapticFeedbackConstants
+import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import io.nekohasekai.libbox.Libbox
 import java.io.File
@@ -42,32 +55,60 @@ class MainActivity : Activity() {
     private lateinit var passwordField: EditText
     private lateinit var loginStateView: TextView
     private lateinit var pingButton: Button
-    private lateinit var connectionButton: Button
-    private lateinit var activeConnectionView: TextView
+    private lateinit var primaryRoute: Button
+    private lateinit var reserveRoute: Button
+    private lateinit var homeScreen: LinearLayout
+    private lateinit var profileScreen: LinearLayout
+    private lateinit var homeTitle: View
+    private lateinit var screenScroll: ScrollView
+    private lateinit var profileButton: Button
+    private lateinit var powerButton: ImageButton
+    private lateinit var powerGlow: View
+    private lateinit var powerAction: TextView
+    private lateinit var sessionTimer: Chronometer
+    private var powerPulse: ObjectAnimator? = null
+    private var updateDialog: AlertDialog? = null
+    private var updatePromptResumed = false
+    private val updatePermissionRequest = 2405
+    private var screenStarted = false
+    private var wasRunning = false
+    private var showingProfile = false
     private lateinit var reconnectButton: Button
     private lateinit var syncButton: Button
-    private lateinit var connectButton: Button
     private lateinit var signInButton: Button
     private lateinit var signOutButton: Button
+    private var pilotModeSwitch: CheckBox? = null
     private val importRequest = 1001
     private val vpnRequest = 1002
     private var appearance = ""
-    private var connectionDialog: AlertDialog? = null
     private val stateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) = refresh()
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == UpdateRepository.ACTION_CHANGED) showUpdatePrompt() else refresh()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showingProfile = savedInstanceState?.getBoolean("showingProfile") == true
         render()
-        portalUrlField.setText(savedInstanceState?.getString("portal")
-            ?: runCatching { SecureClientStore.load(this)?.portalUrl }.getOrNull())
+        val savedPortal = getPreferences(MODE_PRIVATE).getString("last_verified_portal", null)
+            ?: runCatching { SecureClientStore.load(this)?.portalUrl }.getOrNull()
+        portalUrlField.setText(savedInstanceState?.getString("portal") ?: displayPortal(savedPortal))
         usernameField.setText(savedInstanceState?.getString("username")
             ?: runCatching { SecureClientStore.load(this)?.username }.getOrNull())
         if (ClientOperations.initialized.compareAndSet(false, true)) syncSavedProfile()
     }
 
+    private fun displayPortal(address: String?): String? = when (address?.trimEnd('/')) {
+        "https://2.26.9.208", "https://2.26.9.208:8443",
+        "https://2.26.9.208.sslip.io", "https://2.26.9.208.sslip.io:8443" ->
+            "https://portal.191.44.61.49.sslip.io"
+        else -> address
+    }
+
     private fun render() {
+        powerPulse?.cancel()
+        powerPulse = null
         val portal = if (::portalUrlField.isInitialized) portalUrlField.text.toString() else ""
         val username = if (::usernameField.isInitialized) usernameField.text.toString() else ""
         ui = UiKit(this)
@@ -84,9 +125,24 @@ class MainActivity : Activity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         },
             LinearLayout.LayoutParams(ui.dp(50), ui.dp(52)).apply { leftMargin = ui.dp(8) })
-        val (layout, _) = ui.root(title)
-        val login = ui.card(layout)
-        fun fieldLabel(id: Int) = login.addView(ui.text(ui.s(id), 15f).apply { setTextColor(ui.secondary) }, ui.params(8))
+        val (layout, scroll) = ui.root(title)
+        homeTitle = title
+        screenScroll = scroll
+        homeScreen = ui.column().also { layout.addView(it, ui.params(0)) }
+        profileScreen = ui.column().also { layout.addView(it, ui.params(0)) }
+        val profileHeader = ui.line()
+        profileHeader.addView(ui.iconButton(R.drawable.ic_back, ui.s(R.string.back)) { showProfile(false) },
+            LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)))
+        profileHeader.addView(ui.text(ui.s(R.string.profile_screen), 22f, true).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        profileHeader.addView(View(this), LinearLayout.LayoutParams(ui.dp(48), 0))
+        profileScreen.addView(profileHeader, ui.params(20))
+        val login = ui.card(profileScreen)
+        profileView = ui.text("", 18f, true)
+        loginStateView = ui.text("", 14f).apply { setTextColor(ui.secondary) }
+        login.addView(profileView, ui.params(4))
+        login.addView(loginStateView, ui.params(12))
+        fun fieldLabel(id: Int) = login.addView(ui.text(ui.s(id), 13f).apply { setTextColor(ui.secondary) }, ui.params(5))
         fieldLabel(R.string.portal_address)
         portalUrlField = ui.input("https://portal.example", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, R.drawable.ic_link)
         portalUrlField.setText(portal)
@@ -95,11 +151,11 @@ class MainActivity : Activity() {
         addressRow.addView(portalUrlField, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         addressRow.addView(ui.button("×") { portalUrlField.text.clear() }.apply { contentDescription = ui.s(R.string.clear_address) },
             LinearLayout.LayoutParams(ui.dp(48), ui.dp(52)).apply { leftMargin = ui.dp(4) })
-        login.addView(addressRow, ui.params(14))
+        login.addView(addressRow, ui.params(10))
         fieldLabel(R.string.portal_username)
         usernameField = ui.input(ui.s(R.string.portal_username), InputType.TYPE_CLASS_TEXT, R.drawable.ic_user)
         usernameField.setText(username); usernameField.isSaveEnabled = false
-        login.addView(usernameField, ui.params(14))
+        login.addView(usernameField, ui.params(10))
         fieldLabel(R.string.portal_password)
         passwordField = ui.input(ui.s(R.string.portal_password), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, R.drawable.ic_lock)
         passwordField.transformationMethod = PasswordTransformationMethod.getInstance()
@@ -118,69 +174,210 @@ class MainActivity : Activity() {
         }
         passwordRow.addView(visibilityButton,
             LinearLayout.LayoutParams(ui.dp(48), ui.dp(52)).apply { leftMargin = ui.dp(4) })
-        login.addView(passwordRow, ui.params(16))
+        login.addView(passwordRow, ui.params(12))
         signInButton = ui.button(ui.s(R.string.sign_in), primary = true, icon = R.drawable.ic_user) { signIn() }
         login.addView(signInButton, ui.params())
         signOutButton = ui.button(ui.s(R.string.sign_out)) { signOut() }
-        signOutButton.background = ui.shape(fill = android.graphics.Color.TRANSPARENT, stroke = android.graphics.Color.TRANSPARENT)
         signOutButton.setTextColor(ui.accent)
-        login.addView(signOutButton, ui.params())
-        val profileCard = ui.card(layout)
-        val profileRow = ui.line()
-        profileRow.addView(ImageView(ui.context).apply {
-            setImageResource(R.drawable.ic_profile); setColorFilter(ui.accent); background = ui.shape()
-            setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10)); importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(ui.dp(52), ui.dp(62)).apply { rightMargin = ui.dp(14) })
-        val profileText = ui.column()
-        loginStateView = ui.text("", 14f).apply { setTextColor(ui.secondary) }
-        profileView = ui.text("", 17f, true)
-        profileText.addView(loginStateView, ui.params(6)); profileText.addView(profileView, ui.params(0))
-        profileRow.addView(profileText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        profileCard.addView(profileRow, ui.params(12))
-        stateView = ui.text("", 16f, true).apply { setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10)); background = ui.shape() }
-        profileCard.addView(stateView, ui.params())
-        connectionButton = ui.button("") { chooseConnection() }
-        profileCard.addView(connectionButton, ui.params())
-        activeConnectionView = ui.text("", 14f).apply { setTextColor(ui.secondary) }
-        profileCard.addView(activeConnectionView, ui.params())
-        syncButton = ui.button(ui.s(R.string.refresh_connections), icon = R.drawable.ic_refresh) { syncSavedProfile() }
-        profileCard.addView(syncButton, ui.params())
+        powerButton = ui.iconButton(R.drawable.ic_power, ui.s(R.string.connect)) { toggleConnection() }
+        powerGlow = View(this)
+        val powerHalo = FrameLayout(this).apply {
+            addView(powerGlow, FrameLayout.LayoutParams(ui.dp(160), ui.dp(160), Gravity.CENTER))
+            addView(powerButton, FrameLayout.LayoutParams(ui.dp(128), ui.dp(128), Gravity.CENTER))
+        }
+        homeScreen.addView(powerHalo, LinearLayout.LayoutParams(ui.dp(160), ui.dp(160)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+        })
+        stateView = ui.text("", 17f, true).apply {
+            gravity = Gravity.CENTER
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        homeScreen.addView(stateView, ui.params(6))
+        sessionTimer = Chronometer(this).apply {
+            gravity = Gravity.CENTER
+            textSize = 16f
+            setTextColor(ui.secondary)
+            visibility = View.GONE
+        }
+        homeScreen.addView(sessionTimer, ui.params(6))
+        powerAction = ui.text("", 15f).apply {
+            gravity = Gravity.CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        homeScreen.addView(powerAction, ui.params(20))
+        profileButton = ui.button("", icon = R.drawable.ic_profile) { showProfile(true) }.apply {
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            val chevron = context.getDrawable(R.drawable.ic_profile_chevron)!!.mutate().apply {
+                setTint(ui.secondary)
+                setBounds(0, 0, ui.dp(18), ui.dp(18))
+            }
+            setCompoundDrawablesRelative(compoundDrawablesRelative[0], null, chevron, null)
+        }
+        homeScreen.addView(profileButton, ui.params(12))
+        val profileCard = ui.card(homeScreen)
+        primaryRoute = ui.button(ui.s(R.string.connection_primary)) { selectConnection("primary") }
+        reserveRoute = ui.button(ui.s(R.string.connection_reserve)) { selectConnection("reserve") }
+        val routes = ui.line()
+        routes.addView(primaryRoute, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = ui.dp(8)
+        })
+        routes.addView(reserveRoute, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        profileCard.addView(routes, ui.params())
         pingButton = ui.button("—", icon = R.drawable.ic_refresh) { PingMonitor.refresh(this) }
         val pingRow = ui.line()
         pingRow.addView(ui.text(ui.s(R.string.ping)), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         pingRow.addView(pingButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        profileCard.addView(View(this).apply { setBackgroundColor(ui.border) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(1)).apply {
+                bottomMargin = ui.dp(6)
+            })
         profileCard.addView(pingRow, ui.params(6))
-        profileCard.addView(ui.text(ui.s(R.string.ping_help) + " · " + ui.s(R.string.ping_refresh), 12f).apply { setTextColor(ui.secondary) }, ui.params())
-        val controls = ui.card(layout)
-        controls.addView(ui.button(ui.s(R.string.import_json), icon = R.drawable.ic_profile) { importProfile() }, ui.params())
-        connectButton = ui.button(ui.s(R.string.connect), primary = true, icon = R.drawable.ic_link) { validateAndConnect() }
-        controls.addView(connectButton, ui.params())
+        profileScreen.addView(ui.text(ui.s(R.string.profile_advanced), 15f, true), ui.params(10))
+        val controls = ui.card(profileScreen)
+        fun extraAction(button: Button) {
+            button.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            controls.addView(button, ui.params(8))
+        }
+        extraAction(ui.button(ui.s(R.string.import_json), icon = R.drawable.ic_profile) { importProfile() })
+        syncButton = ui.button(ui.s(R.string.refresh_connections), icon = R.drawable.ic_refresh) { syncSavedProfile() }
+        extraAction(syncButton)
+        pilotModeSwitch = if (XhttpPilot.portalSupported()) {
+            CheckBox(this).apply {
+                text = ui.s(R.string.xhttp_pilot_mode)
+                ui.tint(this)
+                setOnClickListener {
+                    val state = PocState.get(this@MainActivity).first
+                    if (canChangePilotMode(state, ClientOperations.busy.get())) {
+                        XhttpPilot.setPortalEnabled(this@MainActivity, isChecked)
+                    }
+                    refresh()
+                }
+            }.also { controls.addView(it, ui.params()) }
+        } else null
         reconnectButton = ui.button(ui.s(R.string.reconnect), icon = R.drawable.ic_refresh) { reconnect() }
-        controls.addView(reconnectButton, ui.params())
-        controls.addView(ui.button(ui.s(R.string.disconnect), danger = true, icon = R.drawable.ic_disconnect) { disconnect() }, ui.params())
+        extraAction(reconnectButton)
+        extraAction(ui.button(ui.s(R.string.disconnect), danger = true, icon = R.drawable.ic_disconnect) { disconnect() })
+        extraAction(signOutButton)
         if (BuildConfig.DEBUG) controls.addView(ui.text(ui.s(R.string.test_version), 12f).apply { setTextColor(ui.secondary) }, ui.params())
+        showProfile(showingProfile)
+    }
+
+    private fun showProfile(visible: Boolean) {
+        if (!visible && showingProfile) {
+            passwordField.text.clear()
+            passwordField.clearFocus()
+            getSystemService(InputMethodManager::class.java)
+                .hideSoftInputFromWindow(passwordField.windowToken, 0)
+        }
+        showingProfile = visible
+        homeTitle.visibility = if (visible) View.GONE else View.VISIBLE
+        homeScreen.visibility = homeTitle.visibility
+        profileScreen.visibility = if (visible) View.VISIBLE else View.GONE
+        screenScroll.scrollTo(0, 0)
         refresh()
+    }
+
+    private fun toggleConnection() {
+        when {
+            FamilyVpnService.running -> disconnect()
+            !needsProfileUpdate() && hasProfile() -> validateAndConnect()
+            else -> showProfile(true)
+        }
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        if (showingProfile) showProfile(false) else super.onBackPressed()
     }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter(PocState.ACTION_CHANGED).apply { addAction(PingMonitor.ACTION_CHANGED) }
+        val filter = IntentFilter(PocState.ACTION_CHANGED).apply {
+            addAction(PingMonitor.ACTION_CHANGED)
+            addAction(UpdateRepository.ACTION_CHANGED)
+        }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(stateReceiver, filter, RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(stateReceiver, filter)
+        wasRunning = FamilyVpnService.running
+        screenStarted = true
         refresh()
     }
     override fun onResume() {
         super.onResume()
         if (appearance != AppPreferences.language(this) + AppPreferences.theme(this) + UiKit(this).dark) render()
         refresh()
+        updatePromptResumed = true
         UpdateScheduler.onOpen(this)
+        showUpdatePrompt()
     }
-    override fun onStop() { unregisterReceiver(stateReceiver); super.onStop() }
-    override fun onDestroy() { connectionDialog?.dismiss(); connectionDialog = null; super.onDestroy() }
+
+    override fun onPause() {
+        updatePromptResumed = false
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        updateDialog?.dismiss()
+        super.onDestroy()
+    }
+
+    private fun showUpdatePrompt() {
+        if (BuildConfig.DEBUG || !updatePromptResumed || isFinishing || updateDialog != null ||
+            UpdateRepository.busy.get() || UpdateInstaller.state in setOf("DOWNLOADING", "READY", "PERMISSION", "CONFIRM", "INSTALLING")) return
+        val update = UpdateRepository.cached(this) ?: return
+        val prefs = getSharedPreferences("update_state", Context.MODE_PRIVATE)
+        val today = UpdateScheduler.today()
+        if (prefs.getString("attempt_day", null) != today) return
+        val code = update.metadata.versionCode
+        if (prefs.getString("prompt_day", null) == today && prefs.getInt("prompt_code", 0) == code) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            !prefs.getBoolean("update_notification_permission_requested", false)) {
+            prefs.edit().putBoolean("update_notification_permission_requested", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), updatePermissionRequest)
+            return
+        }
+        fun markHandled() {
+            prefs.edit().putString("prompt_day", UpdateScheduler.today()).putInt("prompt_code", code).apply()
+        }
+        val theme = if (ui.dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
+        updateDialog = AlertDialog.Builder(this, theme)
+            .setTitle(ui.s(R.string.update_available, update.metadata.versionName))
+            .setMessage(update.notes.ifBlank { ui.s(R.string.update_no_notes) })
+            .setPositiveButton(ui.s(R.string.update_install)) { _, _ ->
+                markHandled()
+                startActivity(Intent(this, SettingsActivity::class.java)
+                    .putExtra("open_update", true).putExtra("install_update_code", code))
+            }
+            .setNegativeButton(ui.s(R.string.update_later)) { _, _ -> markHandled() }
+            .setCancelable(false)
+            .create().apply {
+                setOnDismissListener { updateDialog = null }
+                show()
+            }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == updatePermissionRequest) {
+            UpdateRepository.cached(this)?.let { UpdateNotifications.notify(this, it.metadata) }
+            showUpdatePrompt()
+        }
+    }
+
+    override fun onStop() {
+        screenStarted = false
+        powerPulse?.cancel()
+        powerPulse = null
+        sessionTimer.stop()
+        unregisterReceiver(stateReceiver)
+        super.onStop()
+    }
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); render() }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("portal", portalUrlField.text.toString()); outState.putString("username", usernameField.text.toString())
+        outState.putBoolean("showingProfile", showingProfile)
         super.onSaveInstanceState(outState)
     }
 
@@ -225,33 +422,24 @@ class MainActivity : Activity() {
         PocState.set(this, "CONNECTING")
         startService(Intent(this, FamilyVpnService::class.java).setAction(FamilyVpnService.ACTION_RECONNECT))
     }
-    private fun chooseConnection() {
+    private fun selectConnection(role: String) {
+        if (!canChangePilotMode(PocState.get(this).first, ClientOperations.busy.get())) return
         val saved = runCatching { SecureClientStore.load(this) }.getOrNull() ?: return
-        val entries = ManagedProfiles.entries(saved)
-        val labels = entries.map { entry ->
-            val role = connectionName(entry.getString("connection_id"))
-            val status = when (entry.getString("status")) {
-                "disabled" -> ui.s(R.string.connection_disabled)
-                "unavailable" -> ui.s(R.string.connection_cached)
-                else -> ""
+        runCatching {
+            SecureClientStore.update(this) { current ->
+                check(ManagedProfiles.owner(current) == ManagedProfiles.owner(saved))
+                ManagedProfiles.select(current, role)
             }
-            if (status.isEmpty()) role else "$role · $status"
-        }.toTypedArray()
-        connectionDialog = AlertDialog.Builder(this, if (ui.dark) android.R.style.Theme_Material_Dialog_Alert
-            else android.R.style.Theme_Material_Light_Dialog_Alert).setTitle(ui.s(R.string.choose_connection))
-            .setSingleChoiceItems(labels, entries.indexOfFirst { it.getString("connection_id") == saved.selectedConnectionId }) { dialog, which ->
-                runCatching { SecureClientStore.update(this) { current ->
-                    check(ManagedProfiles.owner(current) == ManagedProfiles.owner(saved))
-                    ManagedProfiles.select(current, entries[which].getString("connection_id"))
-                } }.onFailure { toast(R.string.connection_unavailable) }
-                dialog.dismiss(); refresh()
-            }.setNegativeButton(ui.s(R.string.cancel), null).show()
+            if (XhttpPilot.portalEnabled(this)) XhttpPilot.setPortalEnabled(this, false)
+        }.onFailure { toast(R.string.connection_unavailable) }
+        refresh()
     }
-    private fun connectionName(role: String?) = ui.s(when (role) {
-        "primary" -> R.string.connection_primary
-        "reserve" -> R.string.connection_reserve
-        else -> R.string.local_profile
-    })
+
+    private fun needsProfileUpdate(): Boolean {
+        if (XhttpPilot.available(this)) return XhttpPilot.profileExpired(this)
+        val saved = runCatching { SecureClientStore.load(this) }.getOrNull() ?: return false
+        return runCatching { ManagedProfiles.profile(saved) }.exceptionOrNull() is ConnectionDisabled
+    }
 
     private fun connect() {
         PocState.set(this, "CONNECTING")
@@ -260,7 +448,11 @@ class MainActivity : Activity() {
     }
     private fun disconnect() { startService(Intent(this, FamilyVpnService::class.java).setAction(FamilyVpnService.ACTION_DISCONNECT)) }
     private fun profileFile() = File(filesDir, "reference-profile.json")
-    private fun hasProfile() = runCatching { SecureClientStore.load(this) != null }.getOrDefault(false) || profileFile().isFile
+    private fun hasProfile(): Boolean {
+        if (XhttpPilot.portalEnabled(this)) return XhttpPilot.available(this)
+        return XhttpPilot.available(this) ||
+            runCatching { SecureClientStore.load(this) != null }.getOrDefault(false) || profileFile().isFile
+    }
 
     private fun operation(message: Int, successNotice: Int? = null, action: () -> Int) {
         if (!ClientOperations.busy.compareAndSet(false, true)) return
@@ -284,9 +476,20 @@ class MainActivity : Activity() {
         val password = passwordField.text.toString(); passwordField.text.clear()
         operation(R.string.signing_in) {
             val api = ClientApi(address)
+            val pilotMode = XhttpPilot.portalEnabled(this)
+            if (pilotMode) {
+                check(!FamilyVpnService.running)
+                XhttpPilot.clearPortalProfile(this)
+            }
             val previous = SecureClientStore.load(this)
             val tokens = api.login(username, password)
             val access = tokens.getString("access_token")
+            val pilotProfile = if (pilotMode) try {
+                api.xhttpPilot(access).also { XhttpProfile.parse(it) }
+            } catch (error: Exception) {
+                runCatching { api.logout(access) }
+                throw error
+            } else null
             val candidate = try {
                 val response = validateProfiles(api.profiles(access))
                 ManagedProfiles.merge(previous, response, api.baseUrl,
@@ -299,6 +502,13 @@ class MainActivity : Activity() {
             SecureClientStore.save(this, candidate)
             ClientSessionCoordinator.requireLogin(this, false)
             ClientSessionCoordinator.forgetAccess()
+            if (pilotProfile != null) {
+                XhttpPilot.savePortalProfile(this, pilotProfile, renewable = true)
+                getPreferences(MODE_PRIVATE).edit().putString("last_verified_portal", api.baseUrl).apply()
+                PocState.set(this, "DISCONNECTED")
+                return@operation R.string.profile_ready
+            }
+            getPreferences(MODE_PRIVATE).edit().putString("last_verified_portal", api.baseUrl).apply()
             stopRevokedRuntime(candidate)
             DiagnosticUploader.accountReady(this)
             if (candidate.accessDenied) R.string.connection_disabled
@@ -332,6 +542,15 @@ class MainActivity : Activity() {
             if (ClientSessionCoordinator.requiresLogin(this)) return@operation R.string.sign_in_again
             try {
                 val api = ClientApi(saved.portalUrl)
+                if (XhttpPilot.portalEnabled(this)) {
+                    if (FamilyVpnService.running) return@operation R.string.saved_profile
+                    val id = XhttpPilot.renewableProfileId(this) ?: return@operation R.string.sign_in_again
+                    val profile = ClientSessionCoordinator.authorized(this, api) { api.xhttpPilot(it) }
+                    if (profile.optString("profile_id") != id) return@operation R.string.sign_in_again
+                    XhttpPilot.savePortalProfile(this, profile, renewable = true)
+                    PocState.set(this, "DISCONNECTED")
+                    return@operation R.string.profile_updated
+                }
                 val response = ClientSessionCoordinator.authorized(this, api) { api.profiles(it) }
                 val validated = validateProfiles(response)
                 val candidate = SecureClientStore.update(this) { current ->
@@ -343,6 +562,10 @@ class MainActivity : Activity() {
                 R.string.profile_updated
             } catch (error: ClientApiException) {
                 if (error.code == "VPN_ACCESS_DENIED") {
+                    if (XhttpPilot.portalEnabled(this)) {
+                        XhttpPilot.clearPortalProfile(this)
+                        return@operation R.string.connection_disabled
+                    }
                     val denied = SecureClientStore.update(this) { it.copy(accessDenied = true) }
                     stopRevokedRuntime(denied); R.string.connection_disabled
                 } else if (error.code == "AUTH_REQUIRED") {
@@ -352,6 +575,10 @@ class MainActivity : Activity() {
         }
     }
     private fun signOut() = operation(R.string.signing_out) {
+        if (XhttpPilot.portalEnabled(this)) {
+            XhttpPilot.clearPortalProfile(this)
+            disconnect()
+        }
         val saved = SecureClientStore.load(this)
         if (saved != null && !ClientSessionCoordinator.requiresLogin(this)) {
             val api = ClientApi(saved.portalUrl)
@@ -378,34 +605,122 @@ class MainActivity : Activity() {
         is IllegalArgumentException -> R.string.url_error
         else -> R.string.network_error
     })
+    private fun canChangePilotMode(state: String, busy: Boolean): Boolean =
+        !busy && !FamilyVpnService.running && state !in setOf("CONNECTING", "VALIDATING", "STOPPING")
+
     private fun refresh() {
         if (!::ui.isInitialized) return
         val saved = runCatching { SecureClientStore.load(this) }.getOrNull()
-        profileView.text = if (saved != null) ui.s(R.string.my_profile, saved.profile.optString("display_name"))
+        profileView.text = if (XhttpPilot.available(this)) {
+            if (BuildConfig.DEBUG) "XHTTP pilot · debug" else "XHTTP"
+        }
+            else if (saved != null) ui.s(R.string.my_profile, saved.profile.optString("display_name"))
             else if (profileFile().isFile) ui.s(R.string.local_profile) else ui.s(R.string.no_profile)
+        profileButton.text = ui.s(R.string.profile_screen) + "\n" +
+            (if (XhttpPilot.available(this)) "XHTTP" else saved?.profile?.optString("display_name")
+                ?.takeIf { it.isNotBlank() } ?: profileView.text)
         loginStateView.text = if (ClientOperations.message == R.string.operation_failed) ui.s(R.string.operation_failed, safeError(ClientOperations.error))
             else if (saved == null && !ClientOperations.busy.get() && ClientOperations.message == R.string.profile_ready) "" else ui.s(ClientOperations.message)
+        loginStateView.visibility = if (loginStateView.text.isBlank()) View.GONE else View.VISIBLE
         val (state, error) = PocState.get(this)
         stateView.text = if (FamilyVpnService.running) ui.s(if (PingMonitor.state == "READY") R.string.connected else R.string.core_running)
             else ui.s(when (state) { "CONNECTING" -> R.string.connecting; "VALIDATING" -> R.string.validating; "STOPPING" -> R.string.stopping; "FAILED" -> R.string.vpn_failed; else -> R.string.disconnected })
         if (error == "BYPASS_CONFLICT") stateView.text = ui.s(R.string.bypass_conflict)
         if (error == "CONNECTION_DISABLED") stateView.text = ui.s(R.string.connection_disabled)
         if (error == "CONNECTION_UNAVAILABLE" || error == "CONFIG_REJECTED") stateView.text = ui.s(R.string.connection_unavailable)
+        if (error == "PILOT_ACCESS_FAILED") stateView.text = ui.s(R.string.pilot_access_failed)
+        val pilotExpired = !FamilyVpnService.running && XhttpPilot.available(this) && XhttpPilot.profileExpired(this)
+        if (error == "PILOT_EXPIRED" || pilotExpired) {
+            stateView.text = ui.s(R.string.profile_expired_short)
+        }
+        if (error == "PILOT_CORE_EXITED") stateView.text = ui.s(R.string.pilot_core_exited)
+        if (error == "PILOT_NETWORK_CHANGED") stateView.text = ui.s(R.string.pilot_network_changed)
         stateView.setTextColor(if (FamilyVpnService.running && PingMonitor.state == "READY") ui.success else if (state == "FAILED") ui.error else ui.secondary)
         pingButton.text = when (PingMonitor.state) { "READY" -> ui.s(R.string.ping_ms, PingMonitor.milliseconds ?: 0L); "BUSY" -> ui.s(R.string.ping_busy); "UNAVAILABLE" -> ui.s(R.string.ping_unavailable); else -> "—" }
         pingButton.isEnabled = FamilyVpnService.running && PingMonitor.state != "BUSY"
         val busy = ClientOperations.busy.get()
-        connectionButton.visibility = if (saved == null) android.view.View.GONE else android.view.View.VISIBLE
-        connectionButton.text = ui.s(R.string.selected_connection, connectionName(saved?.selectedConnectionId))
-        connectionButton.isEnabled = !busy
-        activeConnectionView.text = ui.s(R.string.active_connection,
-            if (FamilyVpnService.running) connectionName(FamilyVpnService.activeConnection?.connectionId) else ui.s(R.string.disconnected))
+        pilotModeSwitch?.apply {
+            isChecked = XhttpPilot.portalEnabled(this@MainActivity)
+            isEnabled = canChangePilotMode(state, busy)
+        }
+        val running = FamilyVpnService.running
+        val sessionStart = FamilyVpnService.sessionStartedAt
+        val showTimer = running && sessionStart > 0 && screenStarted && !showingProfile
+        sessionTimer.visibility = if (showTimer) View.VISIBLE else View.GONE
+        if (showTimer) {
+            if (sessionTimer.base != sessionStart) sessionTimer.base = sessionStart
+            sessionTimer.start()
+        } else {
+            sessionTimer.stop()
+        }
+        val pilot = XhttpPilot.portalEnabled(this)
+        val activeRole = FamilyVpnService.activeConnection?.connectionId
+        val selected = activeRole ?: if (XhttpPilot.available(this) || pilot) "xhttp-pilot"
+            else saved?.selectedConnectionId
+        val routes = saved?.let(ManagedProfiles::entries).orEmpty()
+        val canSelect = canChangePilotMode(state, busy)
+        for ((role, button) in listOf("primary" to primaryRoute, "reserve" to reserveRoute)) {
+            val selectedRoute = role == selected || role == "primary" && selected == "xhttp-pilot"
+            button.isSelected = selectedRoute
+            button.isEnabled = canSelect && (pilot || !XhttpPilot.available(this)) && routes.any {
+                it.optString("connection_id") == role && it.optString("status") != "disabled"
+            } && !(role == "primary" && selected == "xhttp-pilot")
+            button.background = ui.shape(stroke = if (selectedRoute) ui.accent else ui.border)
+            button.setTextColor(if (selectedRoute) ui.accent else if (button.isEnabled) ui.foreground else ui.secondary)
+        }
         reconnectButton.isEnabled = !busy && FamilyVpnService.running && state !in setOf("CONNECTING", "STOPPING")
+        reconnectButton.visibility = if (running) View.VISIBLE else View.GONE
         syncButton.visibility = if (saved == null) android.view.View.GONE else android.view.View.VISIBLE
         syncButton.isEnabled = !busy
         signInButton.isEnabled = !busy; signOutButton.isEnabled = !busy
-        signInButton.text = ui.s(if (saved != null && ClientSessionCoordinator.requiresLogin(this)) R.string.restore_session else R.string.sign_in)
-        connectButton.isEnabled = !busy && !FamilyVpnService.running && state !in setOf("VALIDATING", "CONNECTING", "STOPPING")
+        signInButton.text = ui.s(if (saved != null && ClientSessionCoordinator.requiresLogin(this)) R.string.restore_session else R.string.profile_submit)
+        val actionable = state != "STOPPING" &&
+            (running || !busy && state !in setOf("VALIDATING", "CONNECTING"))
+        val connecting = state == "CONNECTING" || state == "VALIDATING"
+        val action = ui.s(when {
+            running -> R.string.disconnect
+            actionable && (needsProfileUpdate() || !hasProfile()) -> R.string.update_profile
+            else -> R.string.connect
+        })
+        powerButton.contentDescription = if (actionable) action else stateView.text
+        powerButton.isEnabled = actionable
+        powerAction.text = if (actionable) action else ""
+        powerAction.visibility = if (actionable) View.VISIBLE else View.INVISIBLE
+        val color = when {
+            running -> ui.success
+            connecting -> ui.accent
+            else -> ui.secondary
+        }
+        powerButton.setColorFilter(color)
+        powerButton.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(ui.surface, if (running || connecting) color and 0x33ffffff else ui.surface)).apply {
+            shape = GradientDrawable.OVAL
+            setStroke(ui.dp(3), color)
+        }
+        powerGlow.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(color and 0x88ffffff.toInt(), color and 0x00ffffff)).apply {
+            shape = GradientDrawable.OVAL
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = ui.dp(80).toFloat()
+        }
+        if (connecting && screenStarted && !showingProfile) {
+            if (powerPulse == null) {
+                powerPulse = ObjectAnimator.ofFloat(powerGlow, View.ALPHA, 0.35f, 1f).apply {
+                    duration = 850
+                    repeatMode = ValueAnimator.REVERSE
+                    repeatCount = ValueAnimator.INFINITE
+                    start()
+                }
+            }
+        } else {
+            powerPulse?.cancel()
+            powerPulse = null
+            powerGlow.alpha = if (running) 1f else 0f
+        }
+        if (screenStarted && running && !wasRunning && !showingProfile) {
+            powerButton.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        wasRunning = running
     }
     private fun toast(id: Int) = android.widget.Toast.makeText(this, ui.s(id), android.widget.Toast.LENGTH_LONG).show()
 }

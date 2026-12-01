@@ -15,6 +15,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class FamilyVpnApplication : Application() {
@@ -38,13 +41,16 @@ internal object UpdateScheduler {
                 .setPersisted(true).build())
         }
     }
+    fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+
     fun onOpen(context: Context) {
         if (BuildConfig.DEBUG) return
-        val now = System.currentTimeMillis()
-        val previous = UpdateRepository.lastCheck(context)
-        if (previous == 0L || now < previous || now - previous >= INTERVAL) {
-            Thread { UpdateRepository.check(context.applicationContext) }.start()
-        } else UpdateRepository.cached(context)?.let { UpdateNotifications.notify(context, it.metadata) }
+        val app = context.applicationContext
+        val prefs = app.getSharedPreferences("update_state", Context.MODE_PRIVATE)
+        if (prefs.getString("attempt_day", null) != today()) {
+            Thread { UpdateRepository.check(app, automatic = true) }.start()
+        }
+        UpdateRepository.cached(app)?.let { UpdateNotifications.notify(app, it.metadata) }
     }
 }
 
@@ -54,7 +60,7 @@ class UpdateJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         active = params
         worker.execute {
-            val success = UpdateRepository.check(applicationContext)
+            val success = UpdateRepository.check(applicationContext, automatic = true)
             if (active === params) { active = null; jobFinished(params, !success) }
         }
         return true

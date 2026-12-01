@@ -50,6 +50,9 @@ internal class ClientApi(portalUrl: String) : DiagnosticClient {
     fun profile(accessToken: String): JSONObject =
         request("GET", "/profile", bearer = accessToken)
 
+    fun xhttpPilot(accessToken: String): JSONObject =
+        request("GET", "/profile/xhttp-pilot", bearer = accessToken)
+
     fun profiles(accessToken: String): ProfileSetResponse = ManagedProfiles.fetch {
         request("GET", it, bearer = accessToken)
     }
