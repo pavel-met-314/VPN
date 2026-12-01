@@ -54,6 +54,8 @@ class SettingsActivity : Activity() {
     private val domains = mutableSetOf<String>()
     private var subdomains = true
     private var bypassTab = "apps"
+    private var appsExpanded = true
+    private var domainsExpanded = true
     private var domainQuery = ""
     private var apps = emptyList<InstalledApp>()
     private var appsLoaded = false
@@ -74,6 +76,8 @@ class SettingsActivity : Activity() {
         domains.addAll(savedInstanceState?.getStringArrayList("domains") ?: AppPreferences.bypass(this).domains)
         subdomains = savedInstanceState?.getBoolean("subdomains") ?: AppPreferences.bypass(this).includeSubdomains
         bypassTab = savedInstanceState?.getString("bypass_tab") ?: "apps"
+        appsExpanded = savedInstanceState?.getBoolean("apps_expanded", true) ?: true
+        domainsExpanded = savedInstanceState?.getBoolean("domains_expanded", true) ?: true
         domainQuery = savedInstanceState?.getString("domain_query") ?: ""
         showSystem = savedInstanceState?.getBoolean("system") ?: false
         search = savedInstanceState?.getString("search") ?: ""
@@ -154,7 +158,7 @@ class SettingsActivity : Activity() {
         }
         appContent.addView(systemToggle, ui.params())
         appsList = ui.column()
-        appContent.addView(appsList, ui.params())
+        collapsibleList(appContent, appsList, R.string.bypass_apps, appsExpanded) { appsExpanded = it }
         appContent.addView(ui.text(ui.s(R.string.shared_uid), 12f).apply { setTextColor(ui.secondary) }, ui.params())
         val domainContent = ui.column().apply { visibility = if (bypassTab == "domains") View.VISIBLE else View.GONE }
         bypass.addView(domainContent, ui.params())
@@ -174,8 +178,8 @@ class SettingsActivity : Activity() {
             if (domain != null && domains.add(domain)) { renderDomains(); refreshDomainResult(); refreshBypassStatus() }
         }
         domainContent.addView(domainAdd, ui.params())
-        domainContent.addView(ui.text(ui.s(R.string.added_domains), 17f, true), ui.params())
-        domainList = ui.column(); domainContent.addView(domainList, ui.params())
+        domainList = ui.column()
+        collapsibleList(domainContent, domainList, R.string.added_domains, domainsExpanded) { domainsExpanded = it }
         domainContent.addView(CheckBox(ui.context).apply {
             text = ui.s(R.string.include_subdomains); isChecked = subdomains; minHeight = ui.dp(48); ui.tint(this)
             setOnCheckedChangeListener { _, checked -> subdomains = checked; renderDomains(); refreshBypassStatus() }
@@ -215,6 +219,25 @@ class SettingsActivity : Activity() {
         }, ui.params())
         renderApps(); renderDomains(); refreshDomainResult(); refreshBypassStatus(); refreshUpdates()
         scroll.post { scroll.scrollTo(0, oldScroll) }
+    }
+
+    private fun collapsibleList(
+        parent: LinearLayout, list: LinearLayout, title: Int, initiallyExpanded: Boolean,
+        onChange: (Boolean) -> Unit,
+    ) {
+        fun label(expanded: Boolean) = ui.s(
+            if (expanded) R.string.bypass_collapse_list else R.string.bypass_expand_list, ui.s(title),
+        )
+        lateinit var toggle: Button
+        toggle = ui.button(label(initiallyExpanded)) {
+            val expanded = list.visibility != View.VISIBLE
+            list.visibility = if (expanded) View.VISIBLE else View.GONE
+            toggle.text = label(expanded)
+            onChange(expanded)
+        }
+        list.visibility = if (initiallyExpanded) View.VISIBLE else View.GONE
+        parent.addView(toggle, ui.params())
+        parent.addView(list, ui.params())
     }
 
     private fun draftBypass() = BypassSettings(selected.toSet(), domains.toSet(), subdomains)
@@ -413,6 +436,8 @@ class SettingsActivity : Activity() {
         outState.putStringArrayList("selected", ArrayList(selected)); outState.putBoolean("system", showSystem); outState.putString("search", search)
         outState.putStringArrayList("domains", ArrayList(domains)); outState.putBoolean("subdomains", subdomains)
         outState.putString("bypass_tab", bypassTab); outState.putString("domain_query", domainQuery)
+        outState.putBoolean("apps_expanded", appsExpanded)
+        outState.putBoolean("domains_expanded", domainsExpanded)
         super.onSaveInstanceState(outState)
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {

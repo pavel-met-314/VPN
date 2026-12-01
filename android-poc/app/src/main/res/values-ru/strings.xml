@@ -86,6 +86,8 @@
     <string name="app_traversal">Обход VPN</string>
     <string name="bypass_help">Выбранные приложения и сайты работают без VPN</string>
     <string name="bypass_apps">Приложения</string>
+    <string name="bypass_collapse_list">Свернуть · %1$s</string>
+    <string name="bypass_expand_list">Развернуть · %1$s</string>
     <string name="bypass_domains">Домены</string>
     <string name="find_domain">Найти или добавить домен</string>
     <string name="domain_input">Домен или адрес сайта</string>

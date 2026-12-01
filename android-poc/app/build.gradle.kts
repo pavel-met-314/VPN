@@ -13,8 +13,8 @@ android {
         applicationId = "com.familyvpn.android"
         minSdk = 24
         targetSdk = 35
-        versionCode = if (pilotRelease == null) 10 else 17
-        versionName = if (pilotRelease == null) "0.1.0.9" else "0.1.0.16"
+        versionCode = if (pilotRelease == null) 10 else 18
+        versionName = if (pilotRelease == null) "0.1.0.9" else "0.1.0.17"
         buildConfigField("boolean", "XHTTP_PORTAL_PILOT", "false")
         testInstrumentationRunner = "com.familyvpn.poc.ClientSmokeInstrumentation"
     }
