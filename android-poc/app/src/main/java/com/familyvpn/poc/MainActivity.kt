@@ -308,6 +308,7 @@ class MainActivity : Activity() {
         if (appearance != AppPreferences.language(this) + AppPreferences.theme(this) + UiKit(this).dark) render()
         refresh()
         updatePromptResumed = true
+        requestNotificationPermissionOnFirstOpen()
         UpdateScheduler.onOpen(this)
         showUpdatePrompt()
     }
@@ -322,22 +323,28 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private var notificationPermissionPending = false
+
+    private fun requestNotificationPermissionOnFirstOpen() {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("update_state", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("update_notification_permission_requested", false)) return
+        prefs.edit().putBoolean("update_notification_permission_requested", true).apply()
+        notificationPermissionPending = true
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), updatePermissionRequest)
+    }
+
     private fun showUpdatePrompt() {
         if (BuildConfig.DEBUG || !updatePromptResumed || isFinishing || updateDialog != null ||
-            UpdateRepository.busy.get() || UpdateInstaller.state in setOf("DOWNLOADING", "READY", "PERMISSION", "CONFIRM", "INSTALLING")) return
+            notificationPermissionPending || UpdateRepository.busy.get() ||
+            UpdateInstaller.state in setOf("DOWNLOADING", "READY", "PERMISSION", "CONFIRM", "INSTALLING")) return
         val update = UpdateRepository.cached(this) ?: return
         val prefs = getSharedPreferences("update_state", Context.MODE_PRIVATE)
         val today = UpdateScheduler.today()
         if (prefs.getString("attempt_day", null) != today) return
         val code = update.metadata.versionCode
         if (prefs.getString("prompt_day", null) == today && prefs.getInt("prompt_code", 0) == code) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-            !prefs.getBoolean("update_notification_permission_requested", false)) {
-            prefs.edit().putBoolean("update_notification_permission_requested", true).apply()
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), updatePermissionRequest)
-            return
-        }
         fun markHandled() {
             prefs.edit().putString("prompt_day", UpdateScheduler.today()).putInt("prompt_code", code).apply()
         }
@@ -361,6 +368,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == updatePermissionRequest) {
+            notificationPermissionPending = false
             UpdateRepository.cached(this)?.let { UpdateNotifications.notify(this, it.metadata) }
             showUpdatePrompt()
         }
